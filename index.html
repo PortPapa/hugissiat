@@ -203,6 +203,7 @@ body[data-tab=home] #viewTodo{display:block}
 .sub-h{font-size:13px;font-weight:700;color:var(--sub);margin:14px 4px 4px}
 .due{margin-left:6px;font-size:12px;font-weight:700;border-radius:999px;padding:1px 7px;background:var(--line);color:#5c574f;vertical-align:2px;white-space:nowrap}
 .due.hot{background:#ffe3dd;color:var(--red)}
+.vn{flex:none;font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap}
 .pf{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;line-height:18px;border-radius:999px;padding:0 8px 0 6px;margin-left:6px;vertical-align:1px;border:1px solid var(--line);background:var(--card);color:var(--ink);white-space:nowrap}
 .pf i{width:7px;height:7px;border-radius:50%;flex:none}
 .li .sub b.wd{color:var(--acc-ink);font-weight:700}.li .sub b.wd.tbd{color:var(--sub)}
@@ -853,7 +854,7 @@ const safeUrl=u=>/^https:\/\/[^\s"'<>]+$/.test(String(u||''))?String(u):'';
 const arr=a=>Array.isArray(a)?a:[];
 const str=s=>s==null?'':String(s);
 function slim(p){
-  return {id:str(p.id),type:str(p.type),placeUrl:p.placeUrl,name:p.name,product:!!p.product,brand:p.brand||'',store:p.store||'',catPath:p.catPath||'',price:p.price||0,sale:p.sale||0,pkind:p.pkind||'',lat:p.lat||null,lng:p.lng||null,category:p.category,roadAddress:p.roadAddress,address:p.address,phone:p.phone,
+  return {id:str(p.id),...(p.pid?{pid:str(p.pid)}:{}),type:str(p.type),placeUrl:p.placeUrl,name:p.name,product:!!p.product,brand:p.brand||'',store:p.store||'',catPath:p.catPath||'',price:p.price||0,sale:p.sale||0,pkind:p.pkind||'',lat:p.lat||null,lng:p.lng||null,category:p.category,roadAddress:p.roadAddress,address:p.address,phone:p.phone,
     conveniences:p.conveniences,facilities:p.facilities,payment:p.payment,rating:p.rating,visitorReviews:p.visitorReviews,blogReviews:p.blogReviews,
     hours:p.hours,menus:arr(p.menus).map(m=>({name:m.name,price:m.price})),reviewMenus:arr(p.reviewMenus).slice(0,8),voted:arr(p.voted).slice(0,20),
     blogs:arr(p.blogs).map(b=>({title:b.title,author:b.author,date:b.date,url:b.url})),hints:p.hints||{},photos:arr(p.photos).slice(0,2)};
@@ -864,7 +865,7 @@ function sanitize(p){
   const hints={};const H=p.hints||{};
   ['access','space','items','people','cons','info'].forEach(k=>{if(H[k])hints[k]=tn(H[k])});
   if(H.menu&&typeof H.menu==='object'){hints.menu={};Object.entries(H.menu).forEach(([k,v])=>hints.menu[str(k)]=tn(v))}
-  return {...p,id:str(p.id).replace(/[^0-9a-zA-Z_-]/g,''),name:str(p.name),category:str(p.category),type:str(p.type),
+  return {...p,...(p.pid?{pid:str(p.pid).replace(/[^0-9a-zA-Z_-]/g,'')}:{}),id:str(p.id).replace(/[^0-9a-zA-Z_-]/g,''),name:str(p.name),category:str(p.category),type:str(p.type),
     roadAddress:str(p.roadAddress),address:str(p.address),phone:str(p.phone),placeUrl:safeUrl(p.placeUrl),
     lat:Number(p.lat)||null,lng:Number(p.lng)||null,
     conveniences:arr(p.conveniences).map(str),facilities:arr(p.facilities).map(str),payment:arr(p.payment).map(str),hours:arr(p.hours).map(str),
@@ -990,7 +991,10 @@ function moneyIn(v,on){const i=document.createElement('input');i.type='text';i.i
 function moneyRow(st){const r=el('div','money-row');
   [['value','협찬 금액','판매가 기준'],['fee','원고료','없으면 비워 두기']].forEach(([k,l,h])=>{const c=el('label','m');const w=el('div','m-in');w.append(moneyIn(st[k],n=>{st[k]=n}),el('span','u','원'));c.append(el('span','m-l',l),w,el('span','m-h',h));r.append(c)});return r}
 function afterFetchProduct(d){
-  const P=sanitize(d);if(!P)return;const K=knownPlace(P);const st={kind:(K.plan&&K.plan.place&&K.plan.place.pkind)||P.pkind||'생활'};
+  const P=sanitize(d);if(!P)return;const K=knownPlace(P),pl=K.plan,mine=pl?asVisit(P,pl.id):P;
+  const st={kind:(pl&&pl.place&&pl.place.pkind)||(K.rec&&K.rec.place&&K.rec.place.pkind)||P.pkind||'생활'};
+  /* 일정 없이 지금 시작: 처음이면 첫 기록, 지난 기록이 있으면 새 기록(같은 날이면 그 기록) */
+  const startNow=()=>{P.pkind=st.kind;closeAct();applyPlace(visitPlace(P));S.f.visitDate=today();S.f.pkind={sel:st.kind,other:''};save();renderEasy();scheduleUse(PLACE)};
   openAct(b=>{
     if(P.photos&&P.photos[0]){const im=document.createElement('img');im.className='pd-img';im.src=px(P.photos[0],'f300_300');im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();b.append(im)}
     b.append(el('h3','',P.name));
@@ -999,14 +1003,17 @@ function afterFetchProduct(d){
     if(K.note)b.append(el('div','e-tip kn-note',K.note));
     const ch=el('div','e-choices');
     const B=(l,cls,fn)=>{const x=el('button','e-btn '+cls,l);x.type='button';x.onclick=fn;ch.append(x)};
-    if(K.stage==='write'){B('이어 쓰기','primary',()=>{closeAct();applyPlace(P)});b.append(ch);return}
+    if(!pl&&K.stage==='write'){
+      /* 쓰던 기록이 있다: 이어 쓰기가 먼저. 다른 날 다시 받은 거면 새 기록으로 시작할 수 있다 */
+      B('이어 쓰기','primary',()=>{if(K.rec.place&&K.rec.place.pkind)P.pkind=K.rec.place.pkind;closeAct();applyPlace(asVisit(P,K.rec.id))});
+      if(!K.today)B('다시 받았어요','',startNow);
+      B('다시 받을 예정이에요','',()=>{P.pkind=st.kind;openPlanSheet(P)});
+      b.append(ch);return}
     b.append(el('div','e-label','어떤 제품이에요?'),eChips(KINDS,t=>st.kind===t,t=>{st.kind=t}));
-    /* 갈 곳에 적어 둔 캠페인이면 플랫폼·마감·금액을 가져오고 갈 곳에서 뺀다 */
-    B('받았어요 · 지금 쓰기','primary',()=>{P.pkind=st.kind;closeAct();const pl=K.plan;if(pl)removePlan(pl.id);applyPlace(P);S.f.visitDate=today();S.f.pkind={sel:st.kind,other:''};
-      if(pl){if(pl.platform)S.f.platform=pl.platform;if(pl.due)S.f.due=pl.due;if(pl.value)S.f.value=+pl.value;if(pl.fee)S.f.fee=+pl.fee;if(pl.blog)S.f.blog=pl.blog}
-      save();renderEasy();scheduleUse(P)});
-    B(K.plan?'일정 바꾸기':'받을 예정이에요','',()=>{P.pkind=st.kind;openPlanSheet(P)});
-    if(K.rec&&!inFlow())B('지난 기록 보기','ghost',()=>placeSheet({rec:K.rec}));
+    /* 갈 곳에 적어 둔 캠페인이면 플랫폼·마감·금액을 이어받고 갈 곳에서 뺀다 */
+    B('받았어요 · 지금 쓰기','primary',()=>{if(!pl)return startNow();P.pkind=st.kind;closeAct();startFromPlan(Object.assign({},pl,{place:Object.assign({},pl.place,{pkind:st.kind})}),P)});
+    B(pl?'일정 바꾸기':'받을 예정이에요','',()=>{mine.pkind=st.kind;openPlanSheet(mine)});
+    if(K.rec&&!inFlow())B(K.stage==='write'?'지난 기록 이어 쓰기':'지난 기록 보기','ghost',()=>{if(K.stage==='write'){closeAct();openRecord(K.rec,false)}else placeSheet({rec:K.rec})});
     b.append(ch);
   });
 }
@@ -1721,10 +1728,13 @@ function buildMD(pfx){ // pfx: 드라이브에 올릴 때 쓰는 파일 이름 �
   // 체험단 정보: 기록에 없으면 갈 곳에 적어 둔 걸로 채운다 (나중에 플랫폼별로 찾기 쉽게)
   const cpf=S.f.platform||(plan&&plan.platform)||'',cbl=S.f.blog||(plan&&plan.blog)||'',cdu=S.f.due||(plan&&plan.due)||'';
   const bn=cpf?platformBanner(cpf):{img:'',link:'',raw:''},bnRows=[['플랫폼 배너',bn.img],['배너 링크',bn.img?bn.link:''],['플랫폼 배너 코드',!bn.img&&bn.raw?bn.raw.replace(/\s+/g,' '):'']];
+  /* 같은 가게를 다시 간 기록이면(두 번째부터) 몇 번째인지와 지난 방문일을 적는다. 첫 방문 기록 글은 그대로 */
+  const vb=PLACE?visitsBefore(PLACE.id,pidOf(PLACE),V('visitDate')||(S.created?ymdOf(new Date(S.created)):'')):[];
+  const vRows=vb.length?[[prod?'체험 횟수':'방문 횟수',(vb.length+1)+'번째'],[prod?'지난 체험':'지난 방문',vb.map(r=>visDay(r)?visDay(r)+(r.platform?' ('+r.platform+')':''):'').filter(Boolean).join(', ')]]:[];
   if(prod){const P=PLACE||{};const ud=V('visitDate')?useDay(Date.now()):0;
-    [['제품명',biz],['브랜드',P.brand||''],['분류',P.catPath||''],['가격',P.sale&&P.price&&P.sale<P.price?won(P.sale)+' (정가 '+won(P.price)+')':won(P.sale||P.price)],['받은 날',V('visitDate')],['사용 기간',ud>0?ud+'일째':''],['체험단 플랫폼',cpf],...bnRows,['블로그',cbl],['후기 마감일',cdu],['상품 링크',P.placeUrl||'']]
+    [['제품명',biz],['브랜드',P.brand||''],['분류',P.catPath||''],['가격',P.sale&&P.price&&P.sale<P.price?won(P.sale)+' (정가 '+won(P.price)+')':won(P.sale||P.price)],['받은 날',V('visitDate')],['사용 기간',ud>0?ud+'일째':''],...vRows,['체험단 플랫폼',cpf],...bnRows,['블로그',cbl],['후기 마감일',cdu],['상품 링크',P.placeUrl||'']]
       .forEach(([a,b])=>{if(b)out.push(a+': '+yamlQ(b))})}
-  else [['업체명',biz],['업종',(PLACE&&PLACE.category)||C.label],['지역',V('region')],['방문일시',[V('visitDate'),S.f.visitTime||''].filter(Boolean).join(' ')],['체험단 플랫폼',cpf],...bnRows,['블로그',cbl],['후기 마감일',cdu],['플레이스ID',PLACE?PLACE.id:'']]
+  else [['업체명',biz],['업종',(PLACE&&PLACE.category)||C.label],['지역',V('region')],['방문일시',[V('visitDate'),S.f.visitTime||''].filter(Boolean).join(' ')],...vRows,['체험단 플랫폼',cpf],...bnRows,['블로그',cbl],['후기 마감일',cdu],['플레이스ID',PLACE?pidOf(PLACE):'']]
     .forEach(([a,b])=>{if(b)out.push(`${a}: ${yamlQ(b)}`)});
   out.push('---','',`# ${biz||'(업체명)'}`,'');
   out.push('## 내 경험','');
@@ -1898,6 +1908,15 @@ const hashStr=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt
 const VIDEO_RX=/\.(mp4|mov|3gp|3g2|webm|mkv|m4v|avi)$/i;
 const folderFromUrl=u=>{const m=String(u||'').match(/folders\/([\w-]+)/);return m?m[1]:''};
 /** 어떤 기록이든(열려 있지 않아도) 드라이브에 보낼 작업을 만든다 */
+/* 다른 기록이 드라이브에서 쓰는(아직 저장 전이면 쓸) 폴더 경로 */
+function driveKeyOf(id){
+  const st=recState(id);if(!st)return null;const d=st.drive||{};
+  if(d.at&&d.path)return {key:(d.base||'')+'|'+d.path.join('/'),saved:true};
+  const sv={S,PLACE,KEY};
+  try{let pl=null;try{pl=JSON.parse(localStorage.getItem('chd-place-'+id)||'null')}catch(e){}if(!pl)return null;
+    PLACE=pl;KEY='chd-memo-v2-'+id;S=load();if(!S)return null;const bf=driveBase();return {key:(bf?bf.id:'')+'|'+drivePath().join('/'),saved:false}
+  }catch(e){return null}finally{S=sv.S;PLACE=sv.PLACE;KEY=sv.KEY}
+}
 function jobFor(rid,mirror){
   rid=String(rid);const isCur=!!(S&&PLACE&&String(PLACE.id)===rid);const sv={S,PLACE,PHOTOS,KEY};
   try{
@@ -1906,6 +1925,11 @@ function jobFor(rid,mirror){
       let names=[];try{names=IS_APP&&ChdNative.photoNames?JSON.parse(ChdNative.photoNames(rid)||'[]'):[]}catch(e){}PHOTOS=names.map(n=>({name:n,video:VIDEO_RX.test(n)}))}
     const d0=S.drive||{};let path=drivePath(),prefix=fileBase();const bf=driveBase(),base=bf?bf.id:'';
     if(!V('visitDate')&&d0.path&&d0.prefix&&(d0.base||'')===base){path=d0.path;prefix=d0.prefix} // 날짜가 없으면 처음 저장한 폴더 그대로
+    else{ /* 같은 가게의 다른 방문 기록과 폴더 이름이 겹치면(방문일을 같게 적은 드문 경우) 번호를 붙여 드라이브에서 섞이지 않게 한다 */
+      const pid=pidOf(PLACE),sib=(visitMap()[pid]||[]).filter(r=>String(r.id)!==rid);
+      if(sib.length){const mine=base+'|'+path.join('/'),own=!!(d0.folder||folderFromUrl(d0.url))&&!!d0.path&&(d0.base||'')+'|'+d0.path.join('/')===mine,me=visOrd(rid,pid);
+        if(!own&&sib.some(r=>{const k=driveKeyOf(r.id);return !!k&&k.key===mine&&(k.saved||visOrd(r.id,pid)<me)})){const tag=' ('+me+')';path=path.slice(0,-1).concat(path[path.length-1]+tag);prefix+=tag}}
+    }
     const md=buildMD(prefix),name=(V('biz')||PLACE.name||'').trim(),gt=guideText(rid);
     const sig=hashStr([md.replace(/^사용 기간:.*$/m,''),base+path.join('/'),PHOTOS.map(p=>p.name).join(','),gt].join('|'));
     const job={path:base?path.slice(1):path,show:path,base,mdName:prefix+'.md',md,key:rid,rid,name,prefix,guideKey:rid,guideText:gt,folderId:d0.folder||folderFromUrl(d0.url),files:d0.files||{},mirror:!!mirror,t0:Date.now(),sig};
@@ -2332,8 +2356,73 @@ function planLabel(p){
 }
 function sortPlans(a){return a.sort((x,y)=>(x.when?0:1)-(y.when?0:1)||String(x.when||'').localeCompare(String(y.when||''))||String(x.due||'9').localeCompare(String(y.due||'9')))}
 const fmtTime=d=>`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+/* ---------- 같은 가게를 다시 갈 때: 방문마다 기록을 따로 둔다 ----------
+   기록과 갈 곳의 id는 "방문 id"다. 첫 방문은 가게 id 그대로, 두 번째부터는 가게id_2, 가게id_3 …
+   place.pid = 원래 가게 id(첫 방문에는 없음). 사진·현장 메모·가이드·알림·드라이브 폴더는 모두 방문 id를 따라가므로 방문마다 따로 남는다 */
+function ymdOf(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function mdDay(v){const a=String(v||'').split('-');return a.length===3?(+a[1])+'/'+(+a[2]):''}
+function pidOf(p){return p?String(p.pid||p.id||''):''}
+/* 그 기록의 방문일(없으면 만든 날). 이 기능 전에 만든 기록은 둘 다 없을 수 있고, 그때는 ''(가장 앞선 방문으로 친다) */
+function visDay(r){return r.visitDate||(r.created?ymdOf(new Date(r.created)):'')}
+/* 같은 날인지 가릴 때만 쓴다: 날짜를 모르는 옛 기록은 마지막으로 고친 날로 본다 */
+function visDayish(r){return visDay(r)||(r.updated?ymdOf(new Date(r.updated)):'')}
+function visOrd(id,pid){id=String(id);pid=String(pid);return id===pid?1:(+id.slice(pid.length+1)||1)}
+function visitsOf(pid){pid=String(pid);return getRecords().filter(r=>!String(r.id).startsWith('_')&&(r.place?pidOf(r.place):String(r.id))===pid)}
+function visitNs(){try{return JSON.parse(localStorage.getItem('chd-visit-n')||'{}')||{}}catch(e){return {}}}
+/* 다음 방문 id(아직 안 쓴 번호). 실제로 일정·기록에 쓰일 때 useVisitId가 번호를 적어 둔다(지운 방문의 번호를 다시 쓰지 않게) */
+function newVisitId(pid){
+  pid=String(pid);const used=new Set([...getRecords().map(r=>String(r.id)),...getPlans().map(p=>String(p.id))]);
+  let n=Math.max(2,(+visitNs()[pid]||1)+1);while(used.has(pid+'_'+n))n++;
+  return pid+'_'+n;
+}
+function useVisitId(place){if(!place||!place.pid)return;const pid=String(place.pid),n=visOrd(place.id,pid),m=visitNs();if((+m[pid]||1)<n){m[pid]=n;try{localStorage.setItem('chd-visit-n',JSON.stringify(m))}catch(e){}}}
+function asVisit(place,vid){const pid=pidOf(place),p=Object.assign({},place,{id:String(vid)});if(String(vid)===pid)delete p.pid;else p.pid=pid;return p}
+/* 일정 없이 지금 기록을 시작할 때 들어갈 기록: 처음이면 가게 id, 같은 날 기록이 있으면 그 기록, 아니면 새 방문 */
+function visitPlace(place,day){
+  const pid=pidOf(place),vs=visitsOf(pid);day=day||today();
+  if(!vs.length)return asVisit(place,pid);
+  const same=vs.find(r=>visDay(r)===day)||vs.find(r=>!visDay(r)&&visDayish(r)===day);
+  return asVisit(place,same?same.id:newVisitId(pid));
+}
+/* 일정을 넣을 때 쓸 방문 id: 이 가게의 일정이 이미 있으면 그 일정, 지난 기록이 있으면 새 방문, 처음이면 가게 id */
+function planIdFor(place){
+  const id=String(place.id),pid=pidOf(place),ps=getPlans();
+  if(ps.some(p=>String(p.id)===id))return id;
+  const ex=ps.find(p=>pidOf(p.place||{id:p.id})===pid);if(ex)return String(ex.id);
+  if(id!==pid)return id;
+  return visitsOf(pid).length?newVisitId(pid):pid;
+}
+/* 갈 곳에 있던 캠페인을 기록으로 옮긴다(다녀왔어요·받았어요). fresh=방금 새로 가져온 가게 정보 */
+function startFromPlan(plan,fresh){
+  if(!plan||!(fresh||plan.place))return;
+  let place=asVisit(fresh?Object.assign({},fresh,plan.place&&plan.place.pkind?{pkind:plan.place.pkind}:{}):plan.place,plan.id);
+  /* 예전 방식으로 넣어 둔 일정은 지난 기록과 id가 같다. 그 기록이 다른 날 것이면 새 방문으로 나눈다(날짜 없이 쓰다 만 기록이면 그 기록에 이어서) */
+  const old=getRecords().find(r=>String(r.id)===String(plan.id));
+  if(old){
+    const d=plan.when?new Date(plan.when):null,day=ymdOf(d&&d.getTime()<=Date.now()?d:new Date());
+    const od=(old.sent||old.done||old.posted)?visDayish(old):visDay(old);
+    if(od&&od!==day){const from=String(plan.id);place=asVisit(place,newVisitId(pidOf(place)));
+      /* 지난 기록을 마지막으로 고친 뒤에 남긴 메모와 그날 메모는 이번 방문 것으로 보고 새 기록으로 옮긴다 */
+      try{const idx=[];getQM(from).forEach((m,i)=>{const t=new Date(m.t);if(t.getTime()>(old.updated||0)||ymdOf(t)===day)idx.push(i)});if(idx.length)moveQM(from,idx,place.id)}catch(e){}}
+  }
+  removePlan(plan.id);applyPlace(place);visitFromPlan(Object.assign({},plan,{id:place.id,place}));
+}
+/* 방문 순서(화면·기록 글용). 3초 동안은 한 번 읽은 목록을 다시 쓴다 */
+var VIS_C=null;
+function visitMap(){const now=Date.now();if(VIS_C&&now-VIS_C.t<3000)return VIS_C.m;const m={};getRecords().forEach(r=>{if(String(r.id).startsWith('_'))return;const k=r.place?pidOf(r.place):String(r.id);(m[k]=m[k]||[]).push(r)});VIS_C={t:now,m};return m}
+/* 이 방문보다 앞선 같은 가게의 기록들(방문일 순, 같은 날이면 번호 순).
+   key: 기록이면 그 기록의 방문일(visDay, 모르면 ''), 아직 기록 전인 일정이면 null(모든 기록 뒤) */
+function visitsBefore(id,pid,key){
+  id=String(id);pid=String(pid);const all=visitMap()[pid]||[],mo=visOrd(id,pid);
+  const by=(a,b)=>visDay(a).localeCompare(visDay(b))||visOrd(a.id,pid)-visOrd(b.id,pid);
+  if(key==null)return all.filter(r=>String(r.id)!==id||r.sent||r.done||r.posted).sort(by);
+  return all.filter(r=>String(r.id)!==id&&(visDay(r)<key||(visDay(r)===key&&visOrd(r.id,pid)<mo))).sort(by);
+}
+/* 이름 옆 "2번째" 표시 (첫 방문에는 없음) */
+function visitNo(id,place,key){return visitsBefore(id,pidOf(place||{id}),key).length+1}
+function visitTag(id,place,key,cls){const n=visitNo(id,place,key);return n>1?el('span',cls||'vn',n+'번째'):null}
 function addPlan(place,o){
-  o=o||{};const id=String(place.id);
+  o=o||{};place=asVisit(place,planIdFor(place));useVisitId(place);const id=String(place.id);
   const ex=getPlans().find(p=>String(p.id)===id)||{};
   ['platform','due','value','fee','blog'].forEach(k=>{if(o[k]===undefined&&ex[k]!==undefined)o[k]=ex[k]});
   const a=getPlans().filter(p=>String(p.id)!==id);
@@ -2361,38 +2450,47 @@ window.chdOpenPlan=id=>{
   {const mm=String(id).match(/^(.+)-d\d+$/);if(mm){const r=getRecords().find(x=>String(x.id)===mm[1]);if(r&&r.place){goHome();voiceMemo(r.place)}return}}
   const p=getPlans().find(x=>String(x.id)===String(id));let place=p&&p.place;
   if(!place){try{const l=JSON.parse(localStorage.getItem(LAST_KEY)||'null');if(l&&String(l.id)===String(id))place=l}catch(e){}}
-  if(place){removePlan(place.id);applyPlace(place);visitFromPlan(p)}else setMode('easy');
+  if(p&&p.place)startFromPlan(p);else if(place)applyPlace(place);else setMode('easy');
 };
-/* 이미 갈 곳이나 기록에 있는 캠페인인지: plan=갈 곳, rec=기록, stage=write(쓰는 중)·post(완성)·end(발행), note=한 줄 안내 */
+/* 이미 갈 곳이나 기록에 있는 캠페인인지: plan=이 가게의 일정, rec=쓰는 중인 기록(없으면 가장 최근 기록),
+   stage=write(쓰는 중)·post(완성)·end(발행), today=그 기록이 오늘 것인지, note=한 줄 안내 */
 function knownPlace(P){
-  const k=String(P.id),plan=getPlans().find(p=>String(p.id)===k)||null,rec=getRecords().find(r=>String(r.id)===k)||null;
+  const pid=pidOf(P),plan=getPlans().find(p=>pidOf(p.place||{id:p.id})===pid)||null;
+  const vs=visitsOf(pid).sort((a,b)=>visDay(b).localeCompare(visDay(a))||b.updated-a.updated);
+  const rec=vs.find(r=>!r.sent&&!r.done&&!r.posted)||vs[0]||null;
   const stage=rec?(rec.posted?'end':(rec.sent||rec.done)?'post':'write'):'',did=P.product?' 받음':' 방문';
+  const when=rec?(mdDay(visDay(rec))||(stage==='write'?'':recDate(rec))):'';
   let note='';
-  if(stage==='write')note='쓰는 중인 기록이 있어요'+(rec.visitDate?' · '+recDate(rec)+did:'');
-  else if(plan){let w=P.product?'':'날짜 미정';if(plan.when){const d=new Date(plan.when);w=(sameDay(d,new Date())?'오늘':(d.getMonth()+1)+'/'+d.getDate())+(P.product?' 도착 예정':' 방문')}note=['갈 곳에 있어요',w,plan.platform].filter(Boolean).join(' · ')}
-  else if(stage)note='지난 기록이 있어요 · '+recDate(rec)+did;
-  return {plan,rec,stage,note};
+  if(plan){let w=P.product?'':'날짜 미정';if(plan.when){const d=new Date(plan.when);w=(sameDay(d,new Date())?'오늘':(d.getMonth()+1)+'/'+d.getDate())+(P.product?' 도착 예정':' 방문')}note=['갈 곳에 있어요',w,plan.platform].filter(Boolean).join(' · ')}
+  else if(stage==='write')note='쓰는 중인 기록이 있어요'+(when?' · '+when+did:'');
+  else if(stage)note='지난 기록이 있어요'+(when?' · '+when+did:'');
+  return {plan,rec,stage,note,today:!!rec&&visDayish(rec)===today()};
 }
 function afterFetch(d){
   if(d&&d.product)return afterFetchProduct(d);
-  const P=sanitize(d);if(!P)return;const K=knownPlace(P);
+  const P=sanitize(d);if(!P)return;const K=knownPlace(P),pl=K.plan,mine=pl?asVisit(P,pl.id):P;   // 일정이 있으면 그 방문의 가게로 다룬다
   openAct(b=>{
     b.append(el('h3','',P.name),el('p','',[P.category,P.roadAddress].filter(Boolean).join(' · ')));
     if(K.note)b.append(el('div','e-tip kn-note',K.note));
     const ch=el('div','e-choices');
     const B=(l,s,cls,fn)=>{const x=el('button','e-btn '+cls,l);x.type='button';x.onclick=fn;ch.append(x)};
-    if(K.stage==='write')B('이어 쓰기','','primary',()=>{closeAct();applyPlace(P)});
-    else{
-      /* 갈 곳에 적어 둔 캠페인이면 홈의 "다녀왔어요"와 똑같이: 플랫폼·마감·금액을 가져오고 갈 곳에서 뺀다 */
-      B('다녀왔어요','지금 바로 질문에 답하기','primary',()=>{closeAct();if(K.plan){removePlan(K.plan.id);applyPlace(P);visitFromPlan(K.plan)}else applyPlace(P)});
-      B('지금 매장이에요','현장 메모 남기기'+(IS_APP?' · 3시간 뒤 알림':''),'',()=>{const r=addPlan(P,{when:new Date(),label:'방문 중'});openQuickMemo(P);if(IS_APP)toast(fmtTime(r)+'에 알려드릴게요')});
-      B(K.plan?'일정 바꾸기':'갈 예정이에요','날짜 정해두면 '+(IS_APP?'다녀온 뒤 알려드려요':'갈 곳 목록에 저장돼요'),'',()=>openPlanSheet(P));
-      if(K.rec&&!inFlow())B('지난 기록 보기','','ghost',()=>placeSheet({rec:K.rec}));
+    if(!pl&&K.stage==='write'){
+      /* 쓰던 기록이 있다: 이어 쓰기가 먼저. 다른 날 다시 간 거면 새 기록으로 시작할 수 있다(같은 날이면 기록은 하나) */
+      B('이어 쓰기','','primary',()=>{closeAct();applyPlace(asVisit(P,K.rec.id))});
+      if(!K.today)B('다시 다녀왔어요','','',()=>{closeAct();applyPlace(visitPlace(P))});
+      B('다시 갈 예정이에요','','',()=>openPlanSheet(P));
+    }else{
+      /* 갈 곳에 적어 둔 캠페인이면 홈의 "다녀왔어요"와 똑같이 일정 정보를 이어받는다. 지난 기록만 있으면 새 기록으로 시작한다(같은 날이면 그 기록) */
+      B('다녀왔어요','지금 바로 질문에 답하기','primary',()=>{closeAct();if(pl)startFromPlan(pl,P);else applyPlace(visitPlace(P))});
+      B('지금 매장이에요','현장 메모 남기기'+(IS_APP?' · 3시간 뒤 알림':''),'',()=>{const PP=pl?mine:asVisit(P,planIdFor(P));const r=addPlan(PP,{when:new Date(),label:'방문 중'});if(!inFlow()){try{renderView()}catch(e){}}openQuickMemo(PP);if(IS_APP)toast(fmtTime(r)+'에 알려드릴게요')});
+      B(pl?'일정 바꾸기':'갈 예정이에요','날짜 정해두면 '+(IS_APP?'다녀온 뒤 알려드려요':'갈 곳 목록에 저장돼요'),'',()=>openPlanSheet(mine));
+      if(K.rec&&!inFlow())B(K.stage==='write'?'지난 기록 이어 쓰기':'지난 기록 보기','','ghost',()=>{if(K.stage==='write'){closeAct();openRecord(K.rec,false)}else placeSheet({rec:K.rec})});
     }
     b.append(ch);
   });
 }
 function openPlanSheet(P,keep){
+  P=asVisit(P,planIdFor(P));   // 이 일정이 쓸 방문 id를 먼저 정한다(가이드가 지난 방문 기록에 섞이지 않게)
   const reopen=k=>openPlanSheet(P,k);
   const ex=getPlans().find(p=>String(p.id)===String(P.id))||{};
   const st=keep||{day:ex.when===null&&ex.id?'미정':'오늘',date:'',time:'',platform:ex.platform||'',due:ex.due||'',value:ex.value||0,fee:ex.fee||0,blog:ex.blog||defBlog()};
@@ -2490,10 +2588,11 @@ let KEEP_Y=null;
 function applyPlace(d){
   const nx=sanitize(d);if(!nx)return;
   try{if(!document.body.classList.contains('flow'))KEEP_Y={tab:TAB,y:window.scrollY}}catch(e){}if(PLACE&&String(PLACE.id)!==String(nx.id))autoSyncCur();
-  PLACE=nx;RESUME=null;
+  PLACE=nx;RESUME=null;useVisitId(PLACE);
   try{localStorage.setItem(LAST_KEY,JSON.stringify(PLACE));localStorage.setItem('chd-place-'+PLACE.id,JSON.stringify(PLACE))}catch(e){}
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   KEY='chd-memo-v2-'+PLACE.id;let isNewRec=true,raw0=null;try{raw0=localStorage.getItem(KEY);isNewRec=!raw0}catch(e){}S=load();if(!S){if(raw0&&raw0!=='null')try{localStorage.setItem('chd-bak-'+PLACE.id,raw0)}catch(e){}S=init()}
+  if(isNewRec&&!S.created)S.created=Date.now();VIS_C=null;   // 새 기록은 만든 날을 적어 둔다(방문일이 없을 때 같은 날인지 가리는 데 쓴다)
   usePhotoKey(PLACE.id);
   loadPhotos();
   const sb=document.querySelector('#btnSample');if(sb)sb.remove();
@@ -2950,11 +3049,11 @@ function getRecords(){
     let st={},pl=null;try{st=JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){}
     try{pl=JSON.parse(localStorage.getItem('chd-place-'+m[1])||'null')}catch(e){}
     if(!pl){try{const l=JSON.parse(localStorage.getItem(LAST_KEY)||'null');if(l&&String(l.id)===m[1])pl=l}catch(e){}}
-    out.push({id:m[1],name:(pl&&pl.name)||(st.f&&st.f.biz)||'(이름 없음)',place:pl,updated:st.updated||0,step:st.step||0,sent:!!st.sent,done:!!st.done,posted:!!st.posted,postedAt:st.postedAt||0,postUrl:st.postUrl||'',due:(st.f&&st.f.due)||'',visitDate:(st.f&&st.f.visitDate)||'',platform:(st.f&&st.f.platform)||'',value:+(st.f&&st.f.value)||0,fee:+(st.f&&st.f.fee)||0,blog:(st.f&&st.f.blog)||''});
+    out.push({id:m[1],name:(pl&&pl.name)||(st.f&&st.f.biz)||'(이름 없음)',place:pl,updated:st.updated||0,created:st.created||0,step:st.step||0,sent:!!st.sent,done:!!st.done,posted:!!st.posted,postedAt:st.postedAt||0,postUrl:st.postUrl||'',due:(st.f&&st.f.due)||'',visitDate:(st.f&&st.f.visitDate)||'',platform:(st.f&&st.f.platform)||'',value:+(st.f&&st.f.value)||0,fee:+(st.f&&st.f.fee)||0,blog:(st.f&&st.f.blog)||''});
   }
   return out.sort((a,b)=>b.updated-a.updated);
 }
-function deleteRecord(id){
+function deleteRecord(id){VIS_C=null;
   {const st=recState(id)||{},d=st.drive||{},fid=d.folder||folderFromUrl(d.url);
     if(fid&&bgUp()&&driveLinked())setTimeout(()=>openAct(b=>{b.append(...hInfo('드라이브 폴더도 지울까요?',['앱에서는 지웠어요. 드라이브에 저장된 이 기록 폴더(기록 글·사진·가이드)는 그대로 있어요.','휴지통으로 옮기면 30일 안에 드라이브에서 되살릴 수 있어요.']));
       const k=el('button','e-btn primary','드라이브엔 남겨두기');k.type='button';k.onclick=()=>closeAct();
@@ -3024,7 +3123,8 @@ function renderRecords(){
     const row=el('div','rec');const i=el('div');row.append(thumbEl(r.place,'th'));
     const t=el('b','',r.name);if(r.platform)t.append(pBadge(r.platform));t.append(el('span','st'+(r.sent||r.done?' done':''),recStatus(r)));if(favs.has(String(r.id))){const hv=el('span','rec-fav');hv.setAttribute('aria-label','다시 가고 싶은 곳');try{hv.innerHTML=ICO_HEART}catch(e){}t.append(hv)}
     const nm=getQM(r.id).length;
-    i.append(t,el('span','',[recDate(r),r.place&&r.place.category,nm?'메모 '+nm:''].filter(Boolean).join(' · ')));
+    const vn=visitNo(r.id,r.place,visDay(r));
+    i.append(t,el('span','',[recDate(r),vn>1?vn+'번째':'',r.place&&r.place.category,nm?'메모 '+nm:''].filter(Boolean).join(' · ')));
     const more=el('button','ib');more.type='button';more.innerHTML=ICO.more;more.setAttribute('aria-label','메뉴');
     more.onclick=e=>{e.stopPropagation();recordMenu(r)};
     row.onclick=()=>placeSheet({rec:r});
@@ -3163,6 +3263,7 @@ const sortVisit=(a,b)=>(visitKey(a)-visitKey(b))||(ddayNum(a.due)-ddayNum(b.due)
 function updTodoDot(){const d=document.getElementById('todoDot');if(!d)return;const n=todoItems().filter(x=>x.kind!=='end'&&x.due&&ddayNum(x.due)<=dueRed()).length;d.classList.toggle('on',n>0)}
 function todoRow(x,full){
   const row=el('div','li td-row');row.append(thumbEl(x.place,'th'));const tx=el('div','tx');const nm=nameEl(x.name);
+  {const vt=visitTag(x.plan?x.plan.id:x.rec.id,x.place,x.plan?null:visDay(x.rec));if(vt)nm.append(vt)}
   /* 마감은 버튼 아래에 둔다. 이름 줄을 비워서 긴 이름이 덜 잘리게 */
   let dueEl=null;if(x.due&&x.kind!=='end'){const lv=dueLv(ddayNum(x.due));dueEl=el('span','td-due'+(lv==='bad'?' hot':lv==='warn'?' soon':''),dday(x.due))}
   const sub=el('div','sub');
@@ -3179,8 +3280,8 @@ function todoRow(x,full){
   tx.append(nm,sub);row.append(tx);
   const lab=(x.place&&x.place.product?{visit:'받았어요',date:'받았어요',write:'이어 쓰기',post:'올렸어요',end:''}:{visit:'다녀왔어요',date:'날짜 정하기',write:'이어 쓰기',post:'올렸어요',end:''})[x.kind];
   if(lab){const b=el('button','td-go'+(x.kind==='post'?' acc':''),lab);b.type='button';b.onclick=e=>{e.stopPropagation();
-    if(x.kind==='visit'){removePlan(x.plan.id);applyPlace(x.place);visitFromPlan(x.plan)}
-    else if(x.kind==='date'){if(x.place&&x.place.product){removePlan(x.plan.id);applyPlace(x.place);visitFromPlan(x.plan)}else openPlanSheet(x.place)}
+    if(x.kind==='visit'){startFromPlan(x.plan)}
+    else if(x.kind==='date'){if(x.place&&x.place.product){startFromPlan(x.plan)}else openPlanSheet(x.place)}
     else if(x.kind==='write')openRecord(x.rec,false);
     else if(x.kind==='post')postSheet(x.rec)};const rr=el('div','td-r');rr.append(b);if(dueEl)rr.append(dueEl);row.append(rr)}
   row.onclick=()=>x.plan?placeSheet({plan:x.plan}):placeSheet({rec:x.rec});
@@ -3499,7 +3600,7 @@ window.chdAction=a=>{
   else if(k==='planmenu'){const p=getPlans().find(x=>String(x.id)===id);setTab('home');if(p)planMenu(p)}
   else if(k==='addplan'){setTab('plans');addPlanFlow()}
   else if(k==='rec'){const r=getRecords().find(x=>String(x.id)===id);setTab('home');if(r)placeSheet({rec:r})}
-  else if(k==='visit'){const p=getPlans().find(x=>String(x.id)===id);if(p){removePlan(p.id);applyPlace(p.place);visitFromPlan(p)}}
+  else if(k==='visit'){const p=getPlans().find(x=>String(x.id)===id);if(p){startFromPlan(p)}}
   else if(k==='add'){goHome();setTab('home');setTimeout(addFromLink,300)}
   else if(k==='start'){goHome();setTimeout(()=>window.chdFocus&&window.chdFocus(),300)}
 };
@@ -3588,10 +3689,10 @@ const svgD="<svg class=\"\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2
 })();
 async function refreshPlaces(){
   const seen=new Map();
-  getPlans().forEach(p=>{if(p.place&&p.place.placeUrl&&!String(p.place.id).startsWith('m'))seen.set(String(p.place.id),p.place.placeUrl)});
+  getPlans().forEach(p=>{if(p.place&&p.place.placeUrl&&!String(p.id).startsWith('m'))seen.set(String(p.id),p.place.placeUrl)});
   getRecords().forEach(r=>{if(r.place&&r.place.placeUrl&&!String(r.id).startsWith('m'))seen.set(String(r.id),r.place.placeUrl)});
-  let n=0;
-  for(const [id,url] of seen){try{const d=sanitize(await fetchPlace(url));if(!d||!d.name)continue;n++;
+  let n=0;const got=new Map();   // 같은 가게를 여러 번 간 기록은 한 번만 받아서 방문마다 나눠 넣는다
+  for(const [id,url] of seen){try{let d0=got.get(url);if(d0===undefined){d0=sanitize(await fetchPlace(url))||null;got.set(url,d0);if(d0&&d0.name)n++}if(!d0||!d0.name)continue;const d=asVisit(d0,id);
     try{if(localStorage.getItem('chd-place-'+id))localStorage.setItem('chd-place-'+id,JSON.stringify(d))}catch(e){}
     const ps=getPlans();const q=ps.find(x=>String(x.id)===id);if(q){q.place=slim(d);try{localStorage.setItem('chd-plans',JSON.stringify(ps))}catch(e){}}
   }catch(e){}}
@@ -3603,7 +3704,7 @@ function planRow(p){
   const row=el('div','li');
   const th=thumbEl(p.place,'th');
   const tx=el('div','tx');const nm=getQM(p.id).length;
-  const nmEl=nameEl(p.place.name);
+  const nmEl=nameEl(p.place.name);{const vt=visitTag(p.id,p.place,null);if(vt)nmEl.append(vt)}
   if(p.due){const dd=dday(p.due);nmEl.append(el('span','due'+(/오늘|지남|D-1$/.test(dd)?' hot':/D-[23]$/.test(dd)?' soon':''),dd))}
   const sub=el('div','sub');
   let when='날짜 미정';if(p.when){const d=new Date(p.when);when=(d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+')'+(p.noTime?'':' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))}
@@ -3617,6 +3718,7 @@ function planRow(p){
 function recRow(r){
   const row=el('div','li');const tx=el('div','tx');
   tx.append(nameEl(r.name),el('div','sub',[recDate(r),recStatus(r)].filter(Boolean).join(' · ')));
+  {const vt=visitTag(r.id,r.place,visDay(r));if(vt)tx.querySelector('.nm').append(vt)}
   const done=r.sent||r.done;if(done&&getFav().has(String(r.id))){const f=el('span','fav');f.innerHTML=ICO_HEART;tx.querySelector('.nm').append(f)}
   row.append(thumbEl(r.place,'th'),tx);
   row.onclick=()=>placeSheet({rec:r}); /* 두 번 톡 하트는 뺐다: 한 번 눌러도 0.24초 기다리게 만들던 숨은 동작. 하트는 기록 카드에서 누른다 */
@@ -3681,7 +3783,7 @@ function recCard(b,rec,place,st){
   let J=null;try{J=jobFor(id,true)}catch(e){}
   const synced=!!(J&&J.synced),up=PHOTOS.filter(p=>(st.upPh||[]).includes(p.name)).length,qm=getQM(id);
   const md=(J&&J.job&&J.job.md)||'';
-  const nm=el('div','ps-nm');nm.append(place.name);if(place.category)nm.append(el('span','ps-cat',place.category));
+  const nm=el('div','ps-nm');nm.append(place.name);if(place.category)nm.append(el('span','ps-cat',place.category));{const vt=visitTag(id,place,visDay(rec),'ps-cat');if(vt)nm.append(vt)}
   const fv=el('button','ps-fav'+(getFav().has(id)?' on':''));fv.innerHTML=ICO_HEART;fv.type='button';fv.setAttribute('aria-label','다시 가고 싶은 곳');fv.onclick=()=>{toggleFav(id,fv);fv.classList.toggle('on')};nm.append(fv);b.append(nm);
   {const mt=el('div','rc-meta');const vd=f.visitDate?recDate({visitDate:f.visitDate})+(place.product?' 받음':' 방문'):'';if(vd)mt.append(el('span','',vd));if(f.platform)mt.append(pBadge(f.platform));
     const mo=[+f.value?'협찬 '+won(+f.value):'',+f.fee?'원고료 '+won(+f.fee):''].filter(Boolean).join(' + ');if(mo)mt.append(el('span','won',mo));if(mt.childNodes.length)b.append(mt)}
@@ -3724,6 +3826,7 @@ function recCard(b,rec,place,st){
   /* 작은 글씨 줄 */
   const lk=el('div','rc-links');const L=(t,fn,cls)=>{const x=el('button',cls||'',t);x.type='button';x.onclick=fn;lk.append(x)};
   L('수정하기',()=>{closeAct();openRecord(rec,false);setTimeout(()=>goStep(0),300)});
+  {const pv=visitsBefore(id,pidOf(place),visDay(rec)).pop();if(pv&&!inFlow())L('지난 방문 '+(mdDay(visDay(pv))||recDate(pv)),()=>placeSheet({rec:pv}))}
   if(canDrive())L('다른 방법으로 보내기',()=>{closeAct();openRecord(rec,true);setTimeout(otherSend,420)});
   const ad=place.product?'':(place.roadAddress||place.address);if(ad)L('주소 복사',()=>{if(IS_APP&&ChdNative.copyText)ChdNative.copyText(ad);else navigator.clipboard&&navigator.clipboard.writeText(ad);toast('주소를 복사했어요')});
   L('기록 삭제',async()=>{if(!(await askConfirm(place.name+' 기록을 지울까요?','삭제',true,'질문 답, 현장 메모, 사진이 모두 지워져요.')))return;closeAct();localStorage.removeItem('chd-qm-'+id);deleteRecord(id);renderView();toast('지웠어요')},'del');
@@ -3738,7 +3841,7 @@ function placeSheet(o){
     if(done){recCard(b,rec,place,st);return}
     const ph=(place.photos||[]).slice(0,3);
     if(ph.length){const h=el('div','ps-hero n'+ph.length);ph.forEach(u=>{const im=document.createElement('img');im.src=px(u,'f300_300');im.alt='';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();h.append(im)});b.append(h)}
-    const nm=el('div','ps-nm');nm.append(place.name);if(place.category)nm.append(el('span','ps-cat',place.category));
+    const nm=el('div','ps-nm');nm.append(place.name);if(place.category)nm.append(el('span','ps-cat',place.category));{const vt=visitTag(rec?rec.id:(plan?plan.id:place.id),place,rec?visDay(rec):null,'ps-cat');if(vt)nm.append(vt)}
     if(done){const fv=el('button','ps-fav'+(getFav().has(String(rec.id))?' on':''));fv.innerHTML=ICO_HEART;fv.type='button';fv.setAttribute('aria-label','다시 가고 싶은 곳');fv.onclick=()=>{toggleFav(rec.id,fv);fv.classList.toggle('on')};nm.append(fv)}
     b.append(nm);
     if(done){const f=(st&&st.f)||{};const meta=[f.visitDate?recDate({visitDate:f.visitDate})+' 방문':'',fvRaw(f.with),avgRate(st)?'★ '+avgRate(st):''].filter(Boolean);if(meta.length)b.append(el('div','ps-meta',meta.join(' · ')))}
@@ -3751,9 +3854,9 @@ function placeSheet(o){
       if(canDrive())A('drive','드라이브',inRec(()=>saveDrive()));else A('map','지도',()=>openMap(place));
       A('pen','수정',()=>{closeAct();openRecord(rec,false);setTimeout(()=>goStep(0),300)})}
     else if(place.product){A('mic',rec?'사용 일지':'지금 메모',()=>voiceMemo(place),true);A('cam','사진',()=>{closeAct();pickPhotos()});A('map','상품 페이지',()=>{if(place.placeUrl)location.href=place.placeUrl});
-      if(rec)A('pen','이어서 쓰기',()=>{closeAct();openRecord(rec,false)});else A('pen','받았어요',()=>{closeAct();removePlan(plan.id);applyPlace(place);visitFromPlan(plan)})}
+      if(rec)A('pen','이어서 쓰기',()=>{closeAct();openRecord(rec,false)});else A('pen','받았어요',()=>{closeAct();startFromPlan(plan)})}
     else{A('mic','지금 메모',()=>voiceMemo(place),true);A('cam','사진',()=>{closeAct();pickPhotos()});A('map','지도',()=>openMap(place));
-      if(rec)A('pen','이어서 쓰기',()=>{closeAct();openRecord(rec,false)});else if(place.phone)A('tel','전화',()=>{location.href='tel:'+place.phone.replace(/[^0-9+]/g,'')});else A('pen','기록 시작',()=>{closeAct();removePlan(plan.id);applyPlace(place);visitFromPlan(plan)})}
+      if(rec)A('pen','이어서 쓰기',()=>{closeAct();openRecord(rec,false)});else if(place.phone)A('tel','전화',()=>{location.href='tel:'+place.phone.replace(/[^0-9+]/g,'')});else A('pen','기록 시작',()=>{closeAct();startFromPlan(plan)})}
     b.append(acts);
     if(plan){const bx=el('div','ps-box');const hd=el('div','ps-bh');hd.append(place.product?'받는 날 · 마감':'내 일정');const ed=el('button','','수정');ed.type='button';hd.append(ed);bx.append(hd);
       const r=el('div','ps-row');let when='날짜 미정';if(plan.when){const d=new Date(plan.when);when=(d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+')'+(plan.noTime?'':' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))}
@@ -3774,7 +3877,7 @@ function placeSheet(o){
     const ad=place.product?'':(place.roadAddress||place.address);
     if(ad){const a=el('button','ps-addr');a.type='button';a.append(ad,el('span','',' · 복사'));a.onclick=()=>{if(IS_APP&&ChdNative.copyText)ChdNative.copyText(ad);else navigator.clipboard&&navigator.clipboard.writeText(ad);toast('주소를 복사했어요')};b.append(a)}
     if(done&&st&&st.drive){const fd=st.f||{};const d=(fd.visitDate||'').split('-');if(d.length===3)b.append(el('div','ps-addr','드라이브: 후기씨앗 / '+(+d[0])+'년 '+(+d[1])+'월 / '+d[2]+' '+place.name))}
-    if(plan){const go=el('button','e-btn primary ps-cta',place.product?'받았어요':'다녀왔어요');go.type='button';go.onclick=()=>{closeAct();removePlan(plan.id);applyPlace(place);visitFromPlan(plan)};b.append(go)}
+    if(plan){const go=el('button','e-btn primary ps-cta',place.product?'받았어요':'다녀왔어요');go.type='button';go.onclick=()=>{closeAct();startFromPlan(plan)};b.append(go)}
     const dz=el('div','danger-link');const dbn=el('button','',plan?'갈 곳에서 빼기':'기록 삭제');dbn.type='button';
     dbn.onclick=()=>plan?confirmRemovePlan(plan):openAct(bb=>{bb.append(el('h3','',place.name+' 기록을 지울까요?'),el('div','e-tip','질문 답, 현장 메모, 사진이 모두 지워져요.'));
       const row=el('div','done-row');const no=el('button','e-btn primary','그대로 두기');no.type='button';no.onclick=closeAct;
@@ -3819,7 +3922,7 @@ function tapOrDouble(node,single,dbl){let t=null;node.addEventListener('click',e
 function planMenuOld(p){openAct(b=>{
   b.append(el('h3','',p.place.name),el('p','',planLabel(p)));const ch=el('div','e-choices');
   const B=(l,cls,fn)=>{const x=el('button','e-btn '+cls,l);x.type='button';x.onclick=()=>{closeAct();fn()};ch.append(x)};
-  B('다녀왔어요','primary',()=>{removePlan(p.id);applyPlace(p.place);visitFromPlan(p)});
+  B('다녀왔어요','primary',()=>{startFromPlan(p)});
   B('현장 메모','',()=>openQuickMemo(p.place));
   B('날짜 바꾸기','',()=>openPlanSheet(p.place));
   b.append(ch);
