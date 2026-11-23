@@ -583,6 +583,8 @@ body.flow>#easy,body.flow>.wrap{flex:1 0 auto;width:100%}
 .e-btn.primary{background:var(--acc);color:var(--on-acc);border-color:var(--acc);text-align:center;font-weight:700}
 .e-btn.ghost{background:transparent;border-color:transparent;text-align:center;color:var(--sub)}
 .e-choices{display:flex;flex-direction:column;gap:8px}
+.e-choices.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.e-choices.two .e-btn{text-align:center;font-weight:700;padding:16px 6px}
+.kn-links{margin:16px 0 2px}
 .mic{align-self:flex-start;margin-top:8px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-size:14px}
 .mic.rec{border-color:var(--no);color:var(--no);background:var(--no-soft)}
 .e-tip{font-size:13px;color:var(--sub);margin-top:6px}
@@ -991,7 +993,7 @@ function moneyIn(v,on){const i=document.createElement('input');i.type='text';i.i
 function moneyRow(st){const r=el('div','money-row');
   [['value','협찬 금액','판매가 기준'],['fee','원고료','없으면 비워 두기']].forEach(([k,l,h])=>{const c=el('label','m');const w=el('div','m-in');w.append(moneyIn(st[k],n=>{st[k]=n}),el('span','u','원'));c.append(el('span','m-l',l),w,el('span','m-h',h));r.append(c)});return r}
 function afterFetchProduct(d){
-  const P=sanitize(d);if(!P)return;const K=knownPlace(P),pl=K.plan,mine=pl?asVisit(P,pl.id):P;
+  const P=sanitize(d);if(!P)return;const K=knownPlace(P),pl=K.plan,mine=pl?asVisit(P,pl.id):P,writing=!pl&&K.stage==='write';
   const st={kind:(pl&&pl.place&&pl.place.pkind)||(K.rec&&K.rec.place&&K.rec.place.pkind)||P.pkind||'생활'};
   /* 일정 없이 지금 시작: 처음이면 첫 기록, 지난 기록이 있으면 새 기록(같은 날이면 그 기록) */
   const startNow=()=>{P.pkind=st.kind;closeAct();applyPlace(visitPlace(P));S.f.visitDate=today();S.f.pkind={sel:st.kind,other:''};save();renderEasy();scheduleUse(PLACE)};
@@ -1001,20 +1003,17 @@ function afterFetchProduct(d){
     const meta=[P.brand,P.sale&&P.price&&P.sale<P.price?won(P.sale)+' (정가 '+won(P.price)+')':won(P.sale||P.price),P.visitorReviews?'리뷰 '+P.visitorReviews.toLocaleString()+(P.rating?' · ★'+P.rating:''):''].filter(Boolean).join(' · ');
     if(meta)b.append(el('p','',meta));
     if(K.note)b.append(el('div','e-tip kn-note',K.note));
-    const ch=el('div','e-choices');
+    const ch=el('div','e-choices two'),ln=el('div','rc-links kn-links');
     const B=(l,cls,fn)=>{const x=el('button','e-btn '+cls,l);x.type='button';x.onclick=fn;ch.append(x)};
-    if(!pl&&K.stage==='write'){
-      /* 쓰던 기록이 있다: 이어 쓰기가 먼저. 다른 날 다시 받은 거면 새 기록으로 시작할 수 있다 */
-      B('이어 쓰기','primary',()=>{if(K.rec.place&&K.rec.place.pkind)P.pkind=K.rec.place.pkind;closeAct();applyPlace(asVisit(P,K.rec.id))});
-      if(!K.today)B('다시 받았어요','',startNow);
-      B('다시 받을 예정이에요','',()=>{P.pkind=st.kind;openPlanSheet(P)});
-      b.append(ch);return}
-    b.append(el('div','e-label','어떤 제품이에요?'),eChips(KINDS,t=>st.kind===t,t=>{st.kind=t}));
-    /* 갈 곳에 적어 둔 캠페인이면 플랫폼·마감·금액을 이어받고 갈 곳에서 뺀다 */
-    B('받았어요 · 지금 쓰기','primary',()=>{if(!pl)return startNow();P.pkind=st.kind;closeAct();startFromPlan(Object.assign({},pl,{place:Object.assign({},pl.place,{pkind:st.kind})}),P)});
-    B(pl?'일정 바꾸기':'받을 예정이에요','',()=>{mine.pkind=st.kind;openPlanSheet(mine)});
-    if(K.rec&&!inFlow())B(K.stage==='write'?'지난 기록 이어 쓰기':'지난 기록 보기','ghost',()=>{if(K.stage==='write'){closeAct();openRecord(K.rec,false)}else placeSheet({rec:K.rec})});
-    b.append(ch);
+    const L=(l,fn)=>{const x=el('button','',l);x.type='button';x.onclick=fn;ln.append(x)};
+    if(!writing)b.append(el('div','e-label','어떤 제품이에요?'),eChips(KINDS,t=>st.kind===t,t=>{st.kind=t}));
+    /* 왼쪽은 일정, 오른쪽은 기록. 일정이 아직 없으면 일정 쪽이 주 버튼 */
+    B(pl?'일정 바꾸기':'받을 예정이에요',(pl||writing)?'':'primary',()=>{mine.pkind=st.kind;openPlanSheet(mine)});
+    if(writing)B('이어 쓰기','primary',()=>{if(K.rec.place&&K.rec.place.pkind)P.pkind=K.rec.place.pkind;closeAct();applyPlace(asVisit(P,K.rec.id))});
+    else B('지금 쓰기',pl?'primary':'',()=>{if(!pl)return startNow();P.pkind=st.kind;closeAct();startFromPlan(Object.assign({},pl,{place:Object.assign({},pl.place,{pkind:st.kind})}),P)});
+    if(writing&&!K.today)L('다시 받았어요 · 새로 쓰기',startNow);
+    if(!writing&&K.rec&&!inFlow())L(K.stage==='write'?'지난 기록 이어 쓰기':'지난 기록 보기',()=>{if(K.stage==='write'){closeAct();openRecord(K.rec,false)}else placeSheet({rec:K.rec})});
+    b.append(ch);if(ln.children.length)b.append(ln);
   });
 }
 /* 받은 날 기준 3일·7일 뒤 '써보니 어때요?' 알림 */
@@ -2176,7 +2175,7 @@ function adGate(kind,fn){
 }
 window.chdAdDone=()=>{const f=AD_CB;AD_CB=null;if(f)f()};
 async function sendAll(){
-  const md=buildMD();S.sent=true;save();
+  const md=buildMD();S.sent=true;save();if(PLACE&&IS_APP&&ChdNative.cancelReminder)ChdNative.cancelReminder(String(PLACE.id));
   if(IS_APP&&ChdNative.shareAll2){const fb=fileBase();adGate('send',()=>ChdNative.shareAll2(fileName(),md,V('biz')||'',fb));return}
   if(IS_APP&&ChdNative.shareAll){adGate('send',()=>ChdNative.shareAll(fileName(),md,V('biz')||''));return}
   const files=[new File([md],fileName(),{type:'text/markdown'}),...PHOTOS.filter(p=>p.file).map(p=>new File([p.file],fileBase()+' '+p.name,{type:p.file.type}))];
@@ -2445,11 +2444,20 @@ function visitFromPlan(p){
   if(d){S.f.visitDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(!p.noTime&&!early)S.f.visitTime=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
   if(p.platform)S.f.platform=p.platform;if(p.due)S.f.due=p.due;save();
 }
+/* 쓰다 만 기록 알림("지금 매장이에요"의 3시간 뒤 알림을 대신한다): 새 기록을 시작하면 예약하고, 완성하거나 지우면 취소한다.
+   밤 10시~아침 8시에 걸리면 아침 9시로 미룬다. 제품은 받은 날 기준 사용 일지 알림이 따로 있어서 뺀다 */
+function remindWrite(P){
+  if(!(IS_APP&&ChdNative.scheduleReminder)||!P||P.product)return;
+  const at=new Date(Date.now()+getSettings().remindH*3600e3);
+  if(at.getHours()>=22){at.setDate(at.getDate()+1);at.setHours(9,0,0,0)}else if(at.getHours()<8)at.setHours(9,0,0,0);
+  ChdNative.scheduleReminder(String(P.id),String(at.getTime()),P.name+' 기록, 이어서 쓸까요?','누르면 쓰던 곳부터 바로 열려요.');
+}
 function removePlan(id){setPlans(getPlans().filter(p=>String(p.id)!==String(id)));if(IS_APP&&ChdNative.cancelReminder){ChdNative.cancelReminder(String(id));ChdNative.cancelReminder(String(id)+'-due')}}
 window.chdOpenPlan=id=>{
   {const mm=String(id).match(/^(.+)-d\d+$/);if(mm){const r=getRecords().find(x=>String(x.id)===mm[1]);if(r&&r.place){goHome();voiceMemo(r.place)}return}}
   const p=getPlans().find(x=>String(x.id)===String(id));let place=p&&p.place;
   if(!place){try{const l=JSON.parse(localStorage.getItem(LAST_KEY)||'null');if(l&&String(l.id)===String(id))place=l}catch(e){}}
+  if(!p&&!place){const r=getRecords().find(x=>String(x.id)===String(id));if(r&&r.place)place=r.place}
   if(p&&p.place)startFromPlan(p);else if(place)applyPlace(place);else setMode('easy');
 };
 /* 이미 갈 곳이나 기록에 있는 캠페인인지: plan=이 가게의 일정, rec=쓰는 중인 기록(없으면 가장 최근 기록),
@@ -2468,25 +2476,21 @@ function knownPlace(P){
 }
 function afterFetch(d){
   if(d&&d.product)return afterFetchProduct(d);
-  const P=sanitize(d);if(!P)return;const K=knownPlace(P),pl=K.plan,mine=pl?asVisit(P,pl.id):P;   // 일정이 있으면 그 방문의 가게로 다룬다
+  const P=sanitize(d);if(!P)return;const K=knownPlace(P),pl=K.plan,mine=pl?asVisit(P,pl.id):P,writing=!pl&&K.stage==='write';   // 일정이 있으면 그 방문의 가게로 다룬다
   openAct(b=>{
     b.append(el('h3','',P.name),el('p','',[P.category,P.roadAddress].filter(Boolean).join(' · ')));
     if(K.note)b.append(el('div','e-tip kn-note',K.note));
-    const ch=el('div','e-choices');
-    const B=(l,s,cls,fn)=>{const x=el('button','e-btn '+cls,l);x.type='button';x.onclick=fn;ch.append(x)};
-    if(!pl&&K.stage==='write'){
-      /* 쓰던 기록이 있다: 이어 쓰기가 먼저. 다른 날 다시 간 거면 새 기록으로 시작할 수 있다(같은 날이면 기록은 하나) */
-      B('이어 쓰기','','primary',()=>{closeAct();applyPlace(asVisit(P,K.rec.id))});
-      if(!K.today)B('다시 다녀왔어요','','',()=>{closeAct();applyPlace(visitPlace(P))});
-      B('다시 갈 예정이에요','','',()=>openPlanSheet(P));
-    }else{
-      /* 갈 곳에 적어 둔 캠페인이면 홈의 "다녀왔어요"와 똑같이 일정 정보를 이어받는다. 지난 기록만 있으면 새 기록으로 시작한다(같은 날이면 그 기록) */
-      B('다녀왔어요','지금 바로 질문에 답하기','primary',()=>{closeAct();if(pl)startFromPlan(pl,P);else applyPlace(visitPlace(P))});
-      B('지금 매장이에요','현장 메모 남기기'+(IS_APP?' · 3시간 뒤 알림':''),'',()=>{const PP=pl?mine:asVisit(P,planIdFor(P));const r=addPlan(PP,{when:new Date(),label:'방문 중'});if(!inFlow()){try{renderView()}catch(e){}}openQuickMemo(PP);if(IS_APP)toast(fmtTime(r)+'에 알려드릴게요')});
-      B(pl?'일정 바꾸기':'갈 예정이에요','날짜 정해두면 '+(IS_APP?'다녀온 뒤 알려드려요':'갈 곳 목록에 저장돼요'),'',()=>openPlanSheet(mine));
-      if(K.rec&&!inFlow())B(K.stage==='write'?'지난 기록 이어 쓰기':'지난 기록 보기','','ghost',()=>{if(K.stage==='write'){closeAct();openRecord(K.rec,false)}else placeSheet({rec:K.rec})});
-    }
-    b.append(ch);
+    const ch=el('div','e-choices two'),ln=el('div','rc-links kn-links');
+    const B=(l,cls,fn)=>{const x=el('button','e-btn '+cls,l);x.type='button';x.onclick=fn;ch.append(x)};
+    const L=(l,fn)=>{const x=el('button','',l);x.type='button';x.onclick=fn;ln.append(x)};
+    /* 왼쪽은 일정(가기 전), 오른쪽은 기록(매장에서든 다녀와서든). 일정이 아직 없으면 일정 쪽이, 일정이 있거나 쓰던 기록이 있으면 기록 쪽이 주 버튼 */
+    B(pl?'일정 바꾸기':'갈 예정이에요',(pl||writing)?'':'primary',()=>openPlanSheet(mine));
+    if(writing)B('이어 쓰기','primary',()=>{closeAct();applyPlace(asVisit(P,K.rec.id))});
+    /* 갈 곳에 적어 둔 캠페인이면 홈의 "다녀왔어요"와 똑같이 일정 정보를 이어받는다. 지난 기록만 있으면 새 기록으로 시작한다(같은 날이면 그 기록) */
+    else B('지금 쓰기',pl?'primary':'',()=>{closeAct();if(pl)startFromPlan(pl,P);else applyPlace(visitPlace(P))});
+    if(writing&&!K.today)L('다시 다녀왔어요 · 새로 쓰기',()=>{closeAct();applyPlace(visitPlace(P))});
+    if(!writing&&K.rec&&!inFlow())L(K.stage==='write'?'지난 기록 이어 쓰기':'지난 기록 보기',()=>{if(K.stage==='write'){closeAct();openRecord(K.rec,false)}else placeSheet({rec:K.rec})});
+    b.append(ch);if(ln.children.length)b.append(ln);
   });
 }
 function openPlanSheet(P,keep){
@@ -2592,7 +2596,7 @@ function applyPlace(d){
   try{localStorage.setItem(LAST_KEY,JSON.stringify(PLACE));localStorage.setItem('chd-place-'+PLACE.id,JSON.stringify(PLACE))}catch(e){}
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   KEY='chd-memo-v2-'+PLACE.id;let isNewRec=true,raw0=null;try{raw0=localStorage.getItem(KEY);isNewRec=!raw0}catch(e){}S=load();if(!S){if(raw0&&raw0!=='null')try{localStorage.setItem('chd-bak-'+PLACE.id,raw0)}catch(e){}S=init()}
-  if(isNewRec&&!S.created)S.created=Date.now();VIS_C=null;   // 새 기록은 만든 날을 적어 둔다(방문일이 없을 때 같은 날인지 가리는 데 쓴다)
+  if(isNewRec&&!S.created)S.created=Date.now();VIS_C=null;if(isNewRec)remindWrite(PLACE);   // 새 기록은 만든 날을 적어 둔다(방문일이 없을 때 같은 날인지 가리는 데 쓴다)
   usePhotoKey(PLACE.id);
   loadPhotos();
   const sb=document.querySelector('#btnSample');if(sb)sb.remove();
@@ -2923,7 +2927,7 @@ function renderEasy(){
     if(st[h.t]===-1){body.append(el('div','e-label','어땠어요?'),eText(()=>S.hnote[h.t],x=>S.hnote[h.t]=x,'예: 주말 점심인데 오히려 한산했어요',true));showNext=true}
   }else if(c.body){if(c.done)maybeAskRate();c.body(body);if(!['done','start','with'].includes(c.id))accordionize(body,c.id)}
   if(showNext){const f=el('div','e-foot');const n=el('button','e-btn '+(c.nextLabel?'ghost':'primary'),c.nextLabel||'다음');n.type='button';n.onclick=()=>c.nextFn?c.nextFn():go(1);f.append(n);box.append(f)}
-  if(c.done&&!S.done){S.done=true;save()}
+  if(c.done&&!S.done){S.done=true;save();if(PLACE&&IS_APP&&ChdNative.cancelReminder)ChdNative.cancelReminder(String(PLACE.id))}
   updTop();window.scrollTo(0,0);updChrome();
 }
 function goStep(n){WITH_RAW=false;if(REC)REC.stop();if(VOICE)voiceStop();S.step=n;save();renderEasy()}
