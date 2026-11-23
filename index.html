@@ -270,6 +270,10 @@ body[data-tab=memo] #viewMemo,body[data-tab=plans] #viewPlans,body[data-tab=todo
 .set-v{color:var(--sub);font-size:14px;display:flex;align-items:center;gap:4px}
 .set-row.on .set-v{color:var(--acc-ink);font-weight:700}
 .set-row.add .set-l{color:var(--acc-ink);font-weight:700}
+.pk-row{padding-top:7px;padding-bottom:7px}.pk-row .set-l{min-width:0}.pk-row .set-v{flex:none;font-size:13px}
+.pk-n{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.kn-note{margin:2px 0 12px;font-weight:700;color:var(--acc-ink)}
+#actBody .set-box[hidden]{display:none}.sec-h.pk-end{margin:14px 2px 8px}
 .set-c{display:flex;color:#b9b3a8}.set-c svg{width:18px;height:18px}
 .set-dots{display:flex;align-items:center;gap:4px}.set-dots i,.pdot{display:inline-block;width:10px;height:10px;border-radius:50%}
 .set-dots span{font-size:12px;margin-left:2px}
@@ -986,17 +990,23 @@ function moneyIn(v,on){const i=document.createElement('input');i.type='text';i.i
 function moneyRow(st){const r=el('div','money-row');
   [['value','협찬 금액','판매가 기준'],['fee','원고료','없으면 비워 두기']].forEach(([k,l,h])=>{const c=el('label','m');const w=el('div','m-in');w.append(moneyIn(st[k],n=>{st[k]=n}),el('span','u','원'));c.append(el('span','m-l',l),w,el('span','m-h',h));r.append(c)});return r}
 function afterFetchProduct(d){
-  const P=sanitize(d);if(!P)return;const st={kind:P.pkind||'생활'};
+  const P=sanitize(d);if(!P)return;const K=knownPlace(P);const st={kind:(K.plan&&K.plan.place&&K.plan.place.pkind)||P.pkind||'생활'};
   openAct(b=>{
     if(P.photos&&P.photos[0]){const im=document.createElement('img');im.className='pd-img';im.src=px(P.photos[0],'f300_300');im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();b.append(im)}
     b.append(el('h3','',P.name));
     const meta=[P.brand,P.sale&&P.price&&P.sale<P.price?won(P.sale)+' (정가 '+won(P.price)+')':won(P.sale||P.price),P.visitorReviews?'리뷰 '+P.visitorReviews.toLocaleString()+(P.rating?' · ★'+P.rating:''):''].filter(Boolean).join(' · ');
     if(meta)b.append(el('p','',meta));
-    b.append(el('div','e-label','어떤 제품이에요?'),eChips(KINDS,t=>st.kind===t,t=>{st.kind=t}));
+    if(K.note)b.append(el('div','e-tip kn-note',K.note));
     const ch=el('div','e-choices');
     const B=(l,cls,fn)=>{const x=el('button','e-btn '+cls,l);x.type='button';x.onclick=fn;ch.append(x)};
-    B('받았어요 · 지금 쓰기','primary',()=>{P.pkind=st.kind;closeAct();applyPlace(P);S.f.visitDate=today();S.f.pkind={sel:st.kind,other:''};save();renderEasy();scheduleUse(P)});
-    B('받을 예정이에요','',()=>{P.pkind=st.kind;openPlanSheet(P)});
+    if(K.stage==='write'){B('이어 쓰기','primary',()=>{closeAct();applyPlace(P)});b.append(ch);return}
+    b.append(el('div','e-label','어떤 제품이에요?'),eChips(KINDS,t=>st.kind===t,t=>{st.kind=t}));
+    /* 갈 곳에 적어 둔 캠페인이면 플랫폼·마감·금액을 가져오고 갈 곳에서 뺀다 */
+    B('받았어요 · 지금 쓰기','primary',()=>{P.pkind=st.kind;closeAct();const pl=K.plan;if(pl)removePlan(pl.id);applyPlace(P);S.f.visitDate=today();S.f.pkind={sel:st.kind,other:''};
+      if(pl){if(pl.platform)S.f.platform=pl.platform;if(pl.due)S.f.due=pl.due;if(pl.value)S.f.value=+pl.value;if(pl.fee)S.f.fee=+pl.fee;if(pl.blog)S.f.blog=pl.blog}
+      save();renderEasy();scheduleUse(P)});
+    B(K.plan?'일정 바꾸기':'받을 예정이에요','',()=>{P.pkind=st.kind;openPlanSheet(P)});
+    if(K.rec&&!inFlow())B('지난 기록 보기','ghost',()=>placeSheet({rec:K.rec}));
     b.append(ch);
   });
 }
@@ -2194,8 +2204,12 @@ function infoBtn(text){const b=el('button','inf');b.type='button';b.setAttribute
   const tip=el('div','inf-tip');tip.hidden=true;tip.setAttribute('role','note');(Array.isArray(text)?text:[text]).filter(Boolean).forEach(t=>tip.append(el('div','',t)));
   b.onclick=e=>{e.stopPropagation();e.preventDefault();const on=tip.hidden;tip.hidden=!on;b.classList.toggle('on',on);b.setAttribute('aria-expanded',String(on))};b._tip=tip;return b}
 function hInfo(title,text,cls){const h=cls?el('div',cls,title):el('h3','',title);const ib=infoBtn(text);h.classList.add('has-inf');h.append(ib);return [h,ib._tip]}
-function openAct(build){const b=$('#actBody');b.innerHTML='';b.className='';build(b);document.body.classList.add('act');$('#act').scrollTop=0}
-function closeAct(){document.body.classList.remove('act');PHOTO_SHEET=false;PSEL=null;$('#actBody').classList.remove('rv','psh');if(VOICE)voiceStop();if(S&&inFlow()&&S.mode==='easy'&&document.querySelector('#easy .e-q'))renderEasyKeep()}
+/* 공유로 받아 둔 사진: INC_N=아직 넣을 곳을 안 고른 장수, INC_UP=고르는 창이 지금 떠 있음, INC_KEEP=그 창을 여는 중 */
+let INC_N=0,INC_UP=false,INC_KEEP=false;
+function openAct(build){if(INC_N&&!INC_KEEP)INC_UP=false;const b=$('#actBody');b.innerHTML='';b.className='';delete b.dataset.fetch;build(b);document.body.classList.add('act');$('#act').scrollTop=0}
+function closeAct(){const inc=INC_N&&INC_UP;document.body.classList.remove('act');PHOTO_SHEET=false;PSEL=null;$('#actBody').classList.remove('rv','psh');if(VOICE)voiceStop();if(S&&inFlow()&&S.mode==='easy'&&document.querySelector('#easy .e-q'))renderEasyKeep();
+  if(inc)incDrop(true);            // 사진 넣을 곳을 고르지 않고 닫았다 → 받은 사진은 넣지 않는다(갤러리 원본은 그대로)
+  else if(INC_N)setTimeout(incReshow,400)}   // 다른 창에 가려져 있었으면 그 창이 닫힌 뒤 다시 묻는다
 /* 카드 안에 묻는 게 여러 개면 접어두고 하나씩 펼친다 (스크롤 없이) */
 const ACC={};
 function accSummary(items){
@@ -2349,16 +2363,32 @@ window.chdOpenPlan=id=>{
   if(!place){try{const l=JSON.parse(localStorage.getItem(LAST_KEY)||'null');if(l&&String(l.id)===String(id))place=l}catch(e){}}
   if(place){removePlan(place.id);applyPlace(place);visitFromPlan(p)}else setMode('easy');
 };
+/* 이미 갈 곳이나 기록에 있는 캠페인인지: plan=갈 곳, rec=기록, stage=write(쓰는 중)·post(완성)·end(발행), note=한 줄 안내 */
+function knownPlace(P){
+  const k=String(P.id),plan=getPlans().find(p=>String(p.id)===k)||null,rec=getRecords().find(r=>String(r.id)===k)||null;
+  const stage=rec?(rec.posted?'end':(rec.sent||rec.done)?'post':'write'):'',did=P.product?' 받음':' 방문';
+  let note='';
+  if(stage==='write')note='쓰는 중인 기록이 있어요'+(rec.visitDate?' · '+recDate(rec)+did:'');
+  else if(plan){let w=P.product?'':'날짜 미정';if(plan.when){const d=new Date(plan.when);w=(sameDay(d,new Date())?'오늘':(d.getMonth()+1)+'/'+d.getDate())+(P.product?' 도착 예정':' 방문')}note=['갈 곳에 있어요',w,plan.platform].filter(Boolean).join(' · ')}
+  else if(stage)note='지난 기록이 있어요 · '+recDate(rec)+did;
+  return {plan,rec,stage,note};
+}
 function afterFetch(d){
   if(d&&d.product)return afterFetchProduct(d);
-  const P=sanitize(d);if(!P)return;
+  const P=sanitize(d);if(!P)return;const K=knownPlace(P);
   openAct(b=>{
     b.append(el('h3','',P.name),el('p','',[P.category,P.roadAddress].filter(Boolean).join(' · ')));
+    if(K.note)b.append(el('div','e-tip kn-note',K.note));
     const ch=el('div','e-choices');
     const B=(l,s,cls,fn)=>{const x=el('button','e-btn '+cls,l);x.type='button';x.onclick=fn;ch.append(x)};
-    B('다녀왔어요','지금 바로 질문에 답하기','primary',()=>{closeAct();applyPlace(P)});
-    B('지금 매장이에요','현장 메모 남기기'+(IS_APP?' · 3시간 뒤 알림':''),'',()=>{const r=addPlan(P,{when:new Date(),label:'방문 중'});openQuickMemo(P);if(IS_APP)toast(fmtTime(r)+'에 알려드릴게요')});
-    B('갈 예정이에요','날짜 정해두면 '+(IS_APP?'다녀온 뒤 알려드려요':'갈 곳 목록에 저장돼요'),'',()=>openPlanSheet(P));
+    if(K.stage==='write')B('이어 쓰기','','primary',()=>{closeAct();applyPlace(P)});
+    else{
+      /* 갈 곳에 적어 둔 캠페인이면 홈의 "다녀왔어요"와 똑같이: 플랫폼·마감·금액을 가져오고 갈 곳에서 뺀다 */
+      B('다녀왔어요','지금 바로 질문에 답하기','primary',()=>{closeAct();if(K.plan){removePlan(K.plan.id);applyPlace(P);visitFromPlan(K.plan)}else applyPlace(P)});
+      B('지금 매장이에요','현장 메모 남기기'+(IS_APP?' · 3시간 뒤 알림':''),'',()=>{const r=addPlan(P,{when:new Date(),label:'방문 중'});openQuickMemo(P);if(IS_APP)toast(fmtTime(r)+'에 알려드릴게요')});
+      B(K.plan?'일정 바꾸기':'갈 예정이에요','날짜 정해두면 '+(IS_APP?'다녀온 뒤 알려드려요':'갈 곳 목록에 저장돼요'),'',()=>openPlanSheet(P));
+      if(K.rec&&!inFlow())B('지난 기록 보기','','ghost',()=>placeSheet({rec:K.rec}));
+    }
     b.append(ch);
   });
 }
@@ -2482,11 +2512,12 @@ function clipLink(){
   try{localStorage.setItem('chd-clip-used',m[0])}catch(e){}
   return clip.trim();
 }
-window.chdFocus=()=>{if(!S)return;const c=clipLink();if(c){toast('복사해 둔 링크로 가져올게요.');window.chdIncoming(c)}};
-/* 앱: 네이버 지도 → 공유로 들어온 텍스트 */
+window.chdFocus=()=>{if(!S)return;if(INC_N||document.body.classList.contains('act'))return; // 창이 떠 있을 땐 끼어들지 않는다(링크는 쓰지 않은 채로 두고 다음에 본다)
+  const c=clipLink();if(c){toast('복사해 둔 링크로 가져올게요.');window.chdIncoming(c)}};
+/* 앱: 네이버 지도 → 공유로 들어온 텍스트. 쓰는 중이면 쓰던 기록 위에 창만 띄운다(창이 닫히면 쓰던 질문 그대로) */
 window.chdIncoming=t=>{
   t=String(t||'');if(!t.trim())return;
-  goHome();fetchAndChoose(t);
+  clearOverlays();if(!inFlow())goHome();fetchAndChoose(t);
 };
 $('#btnMode').onclick=()=>setMode(S.mode==='easy'?'full':'easy');
 
@@ -2798,6 +2829,13 @@ function renderEasy(){
 }
 function goStep(n){WITH_RAW=false;if(REC)REC.stop();if(VOICE)voiceStop();S.step=n;save();renderEasy()}
 /* 앱 뒤로가기: 이전 카드로. 더 뒤로 갈 곳이 없으면 false */
+/* 다른 앱에서 공유로 들어올 때: 떠 있는 확인 창·안내·크게 보기·미리보기를 걷어 낸다 (쓰던 화면은 그대로 둔다) */
+function clearOverlays(){
+  try{if(CFM)CFM(false)}catch(e){}
+  try{const co=document.querySelector('.coach');if(co){const x=co.querySelector('button');if(x)x.click();else co.remove()}}catch(e){}
+  try{if(LBX){LBX.remove();LBX=null}}catch(e){}
+  try{document.body.classList.remove('sheet');const pv=document.querySelector('#previewPane.open');if(pv)pv.classList.remove('open')}catch(e){}
+}
 /* 폰 뒤로가기: 열린 창 닫기 → 질문 한 칸 뒤로 → 홈 → 홈 탭 → 그때만 앱 종료 */
 window.chdBack=()=>{
   const B=document.body.classList;
@@ -3799,9 +3837,13 @@ function undoToast(msg,fn,label){const t=$('#toast');t.innerHTML='';t.append(msg
   u.onclick=()=>{t.classList.remove('show','act');clearTimeout(t._h);fn()};t.append(u);t.classList.add('show','act');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show','act'),5000)}
 
 /* ---------- 아래 떠 있는 바: 검색 · 링크 붙여넣기 · 추가 ---------- */
+let FETCH_TOK=0;
 async function fetchAndChoose(text){
-  openAct(b=>{b.append(el('h3','','캠페인 추가'),skel())});
-  try{const d=await fetchPlace(text);closeAct();afterFetch(d)}catch(e){toast(e.message||String(e));pasteSheet(text)}
+  const tok=String(++FETCH_TOK);
+  openAct(b=>{b.dataset.fetch=tok;b.append(el('h3','','캠페인 추가'),skel())});
+  /* 가져오는 사이에 다른 창(사진 넣기, 새로 들어온 링크)이 떴으면 이 결과는 띄우지 않는다 */
+  const gone=()=>document.body.classList.contains('act')&&$('#actBody').dataset.fetch!==tok;
+  try{const d=await fetchPlace(text);if(gone())return;closeAct();afterFetch(d)}catch(e){if(gone())return;toast(e.message||String(e));pasteSheet(text)}
 }
 function pasteSheet(prefill){openAct(b=>{
   const inp=document.createElement('input');inp.type='text';inp.placeholder='네이버 지도 · 스마트스토어 · 쿠팡 링크';inp.autocomplete='off';inp.value=prefill||'';
@@ -3901,17 +3943,39 @@ function moveQM(fromId,idxs,toId){
   if(S&&PLACE&&String(PLACE.id)===String(toId))changed();
   return take.length;
 }
-function allPlaces(){const all=[],seen=new Set();[...getPlans().map(p=>p.place),...getRecords().filter(r=>!r.sent&&!r.done&&!r.posted).map(r=>r.place)].forEach(p=>{if(p&&p.id&&!seen.has(String(p.id))){seen.add(String(p.id));all.push(p)}});return all}
+/* 어느 캠페인에? (사진 넣기·메모 옮기기 공용) 쓰던 기록 → 기록 쓰기 → 블로그 올리기 → 갈 곳(가까운 날 먼저) → 끝. 줄 수 제한 없음 */
+function placeGroups(skipId){
+  const skip=skipId==null?'':String(skipId),seen=new Set(),now=new Date(),t0=now.getTime(),td=today();
+  const take=p=>{if(!p||p.id==null||p.id==='')return false;const k=String(p.id);if(k===skip||seen.has(k))return false;seen.add(k);return true};
+  const recs=getRecords().filter(r=>!String(r.id).startsWith('_'));
+  const pOf=r=>r.place||{id:r.id,name:r.name};
+  const rv=r=>{const p=pOf(r);return {p,v:r.visitDate?(r.visitDate===td?'오늘':recDate(r))+(p.product?' 받음':' 방문'):''}};
+  const G={cur:[],write:[],post:[],plan:[],end:[]};
+  if(S&&PLACE&&inFlow()&&take(PLACE)){const r=recs.find(x=>String(x.id)===String(PLACE.id));G.cur.push({p:PLACE,v:r?rv(r).v:''})}
+  recs.forEach(r=>{if(r.posted)return;const x=rv(r);if(take(x.p))G[(r.sent||r.done)?'post':'write'].push(x)});
+  getPlans().map((p,i)=>({p,i,k:p.when?Math.abs(new Date(p.when).getTime()-t0):Infinity})).sort((a,b)=>a.k===b.k?a.i-b.i:a.k<b.k?-1:1).forEach(({p})=>{
+    if(!take(p.place))return;const pr=!!p.place.product;let v=pr?'배송 대기':'날짜 미정';
+    if(p.when){const d=new Date(p.when);v=(sameDay(d,now)?'오늘':(d.getMonth()+1)+'/'+d.getDate())+(pr?' 도착':' 방문')}
+    G.plan.push({p:p.place,v})});
+  recs.forEach(r=>{if(!r.posted)return;const x=rv(r);if(take(x.p))G.end.push(x)});
+  return G;
+}
+function placePickList(b,G,onPick,tail){
+  const row=x=>{const r=el('button','set-row pk-row');r.type='button';const l=el('span','set-l');l.append(thumbEl(x.p,'th sm'),el('span','pk-n',x.p.name||'(이름 없음)'));r.append(l);if(x.v)r.append(el('span','set-v',x.v));r.onclick=()=>onPick(x.p);return r};
+  const sec=(t,xs)=>{if(!xs.length)return;b.append(el('div','sub-h',t));const box=el('div','set-box');xs.forEach(x=>box.append(row(x)));b.append(box)};
+  sec('쓰던 기록',G.cur);sec('기록 쓰기',G.write);sec('블로그 올리기',G.post);sec('갈 곳',G.plan);
+  if(tail)b.append(tail);
+  if(G.end.length){const h=el('button','sec-h closed pk-end','끝 '+G.end.length);h.type='button';h.insertAdjacentHTML('beforeend',ICO_DOWN);const box=el('div','set-box');box.hidden=true;G.end.forEach(x=>box.append(row(x)));
+    h.onclick=()=>{box.hidden=!box.hidden;h.classList.toggle('closed',box.hidden)};b.append(h,box)}
+}
 let PENDING_ATTACH=null;
 /* 어느 가게로? (옮기기·붙이기 공용) */
 function pickPlaceFor(title,fromId,idxs,after){openAct(b=>{
   b.append(el('h3','',title));
-  const list=el('div','set-box');
-  allPlaces().filter(p=>String(p.id)!==String(fromId)).slice(0,20).forEach(p=>{const r=el('button','set-row');r.type='button';const l=el('span','set-l');l.append(thumbEl(p,'th sm'),p.name);r.append(l);
-    r.onclick=()=>{const n=moveQM(fromId,idxs,p.id);closeAct();toast(p.name+'에 메모 '+n+'개를 옮겼어요');after&&after();renderView()};list.append(r)});
+  const list=el('div','set-box');list.style.marginTop='12px';
   const ad=el('button','set-row add');ad.type='button';ad.append(el('span','set-l','+ 새 캠페인 추가'));
   ad.onclick=()=>{PENDING_ATTACH={from:fromId,idxs};addFromLink()};list.append(ad);
-  b.append(list);
+  placePickList(b,placeGroups(fromId),p=>{const n=moveQM(fromId,idxs,p.id);closeAct();toast(p.name+'에 메모 '+n+'개를 옮겼어요');after&&after();renderView()},list);
 })}
 /* 메모 하나 누르면: 옮기기 / 삭제 */
 function memoAction(place,i,redraw){const m=getQM(place.id)[i];if(!m)return;openAct(b=>{
@@ -4237,16 +4301,34 @@ function maybeAskRate(){if(!IS_APP||localStorage.getItem('chd-rate-asked'))retur
 function checkCrash(){if(!(IS_APP&&ChdNative.lastCrash))return;let c='';try{c=ChdNative.lastCrash()}catch(e){}if(!c)return;
   setTimeout(()=>openAct(b=>{b.append(el('h3','','지난번에 앱이 멈췄어요'),el('div','e-tip','오류 내용을 보내주시면 고칠게요. 개인 기록은 들어가지 않아요.'));
     const row=el('div','done-row');const y=el('button','e-btn primary','오류 보내기');y.type='button';y.onclick=()=>{closeAct();mailTo('[후기씨앗] 오류 보고','버전 '+appVer()+'\n\n'+c)};const n=el('button','e-btn','괜찮아요');n.type='button';n.onclick=closeAct;row.append(y,n);b.append(row)}),900)}
-/* ---------- 갤러리에서 공유받은 사진: 어느 가게 사진인지 고르기 ---------- */
-window.chdIncomingPhotos=n=>{if(!n)return;if(window._incN===n&&Date.now()-(window._incAt||0)<8000)return;window._incN=n;window._incAt=Date.now();goHome();openAct(b=>{
-  b.append(el('h3','','사진 '+n+'장을 어디에 넣을까요?'));
-  const list=el('div','set-box');const all=allPlaces();
-  if(!all.length)b.append(el('div','e-tip','먼저 캠페인(가게나 제품)을 추가해 주세요'));
-  all.slice(0,20).forEach(p=>{const r=el('button','set-row');r.type='button';const l=el('span','set-l');l.append(thumbEl(p,'th sm'),p.name);r.append(l);
-    r.onclick=()=>{const k=ChdNative.importShared(String(p.id));closeAct();buzz(12);toast(p.name+'에 사진 '+k+'장을 넣었어요');if(PLACE&&String(PLACE.id)===String(p.id)){loadPhotos();refreshPhotoViews()}};list.append(r)});
-  const no=el('button','e-btn ghost','넣지 않기');no.type='button';no.onclick=()=>{ChdNative.dropShared();closeAct()};
-  b.append(list,no);
-})};
+/* ---------- 갤러리에서 공유받은 사진: 어느 캠페인 사진인지 고르기 (쓰던 화면은 떠나지 않는다) ---------- */
+function incDrop(say){if(!INC_N)return;INC_N=0;INC_UP=false;try{ChdNative.dropShared()}catch(e){}if(say)toast('사진을 넣지 않았어요')}
+function incReshow(){if(!INC_N||INC_UP||document.body.classList.contains('act'))return;let n=INC_N;try{if(ChdNative.incomingPhotoCount)n=+ChdNative.incomingPhotoCount()||0}catch(e){}if(!n){INC_N=0;return}showIncoming(n)}
+function showIncoming(n){
+  INC_N=n;INC_KEEP=true;
+  try{openAct(b=>{
+    b.append(el('h3','','사진 '+n+'장을 어디에 넣을까요?'));
+    const G=placeGroups();
+    if(!(G.cur.length+G.write.length+G.post.length+G.plan.length+G.end.length))b.append(el('div','e-tip','먼저 캠페인(가게나 제품)을 추가해 주세요'));
+    const no=el('button','e-btn ghost','넣지 않기');no.type='button';no.onclick=()=>{incDrop(false);closeAct()};
+    placePickList(b,G,p=>{
+      INC_N=0;INC_UP=false;let k=0;try{k=+ChdNative.importShared(String(p.id))||0}catch(e){}
+      closeAct();
+      if(!k){toast('사진을 넣지 못했어요. 다시 보내 주세요');return}
+      buzz(12);toast(p.name+'에 사진 '+k+'장을 넣었어요');
+      if(PLACE&&String(PLACE.id)===String(p.id)){loadPhotos();refreshPhotoViews()}else if(!inFlow()){try{renderView()}catch(e){}}
+    });
+    b.append(no);
+  });INC_UP=true}finally{INC_KEEP=false}
+}
+window.chdIncomingPhotos=n=>{
+  n=+n||0;if(!n)return;
+  /* 링크도 같이 와 있으면 링크가 먼저. 받아 둔 사진은 그 창이 닫힌 뒤에 다시 묻는다 */
+  let t='';try{t=IS_APP&&ChdNative.takeIncoming?String(ChdNative.takeIncoming()||''):''}catch(e){}
+  if(t.trim()){INC_N=n;INC_UP=false;window.chdIncoming(t);return}
+  clearOverlays();PHOTO_SHEET=false;PSEL=null;
+  showIncoming(n);
+};
 /* ---------- 첫 실행 안내 ---------- */
 function onboarding(){if(localStorage.getItem('chd-onboard'))return;
   const pages=[['링크 하나면 시작','네이버 지도에서 가게를, 스마트스토어·쿠팡에서 제품을 공유하면 정보가 알아서 들어와요.',1],
@@ -4267,7 +4349,8 @@ async function boot(){
     catch(e){setTimeout(()=>toast('링크 데이터를 읽지 못했어요. 직접 입력 모드로 열어요.'),300)}
   }
   const planId=IS_APP&&ChdNative.takePlan?ChdNative.takePlan():'';
-  const incoming=planId?'':((IS_APP&&ChdNative.takeIncoming?ChdNative.takeIncoming():'')||clipLink());
+  let incN=0;try{incN=IS_APP&&ChdNative.incomingPhotoCount?(+ChdNative.incomingPhotoCount()||0):0}catch(e){}
+  const incoming=planId?'':((IS_APP&&ChdNative.takeIncoming?ChdNative.takeIncoming():'')||(incN?'':clipLink()));   // 공유받은 사진이 있으면 복사해 둔 링크는 나중에
   /* 앱을 다시 열면 첫 화면부터. 쓰던 가게는 "이어서 쓰기" 버튼으로 */
   if(!PLACE&&!h&&!incoming){try{RESUME=sanitize(JSON.parse(localStorage.getItem(LAST_KEY)||'null'))}catch(e){}}
   PLACE=sanitize(PLACE);
@@ -4284,9 +4367,9 @@ async function boot(){
   window.chdBooted=1;
   if(planId){setMode('easy');window.chdOpenPlan(planId);return}
   if(act){setMode('easy');window.chdAction(act);return}
-  if(incoming){window.chdIncoming(incoming);return}
+  if(incoming){if(incN){INC_N=incN;INC_UP=false}window.chdIncoming(incoming);return}   // 링크가 먼저, 받아 둔 사진은 그 창이 닫힌 뒤에 묻는다
   setMode(S.mode||'easy');
-  if(IS_APP&&ChdNative.incomingPhotoCount){const n=ChdNative.incomingPhotoCount();if(n){setTimeout(()=>window.chdIncomingPhotos(n),400);return}}
+  if(incN){setTimeout(()=>window.chdIncomingPhotos(incN),400);return}
   onboarding();checkCrash();
 }
 /* 오프라인에서도 열리게: 한 번 받은 화면을 폰에 저장 (서비스 워커) */
