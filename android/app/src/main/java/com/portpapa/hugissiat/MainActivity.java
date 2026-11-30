@@ -261,6 +261,7 @@ public class MainActivity extends Activity {
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .addPathHandler("/thumbs/", path -> serveLocal(path, true))
                 .addPathHandler("/photo/", path -> serveLocal(path, false))
+                .addPathHandler("/guide/", path -> serveGuide(path))
                 .build();
         pool.execute(this::shrinkStoredPhotos);
 
@@ -687,11 +688,41 @@ public class MainActivity extends Activity {
                 o.put("name", n);
                 o.put("size", f.length());
                 o.put("kind", ext.equals("pdf") ? "pdf" : ext.matches("jpe?g|png|webp|heic|gif") ? "img" : "file");
-                if (ext.matches("jpe?g|png|webp|heic|gif")) o.put("thumb", imageData(f, 160, 65));
+                if (ext.matches("jpe?g|png|webp|heic|gif")) { o.put("thumb", imageData(f, 160, 65)); o.put("full", guideUrl(key, f)); }
                 a.put(o);
             } catch (Exception ignored) {}
         }
         return a.toString();
+    }
+    /** 가이드 그림을 화면에서 크게 볼 때 쓰는 주소 */
+    private String guideUrl(String key, File f) {
+        try { return LOCAL + "/guide/" + safeKey(key) + "/" + URLEncoder.encode(f.getName(), "UTF-8").replace("+", "%20") + "?v=" + f.length(); } catch (Exception e) { return ""; }
+    }
+    /** /guide/KEY/NAME 은 넣어 둔 캠페인 가이드 그림 원본(크게 보기용). 웹뷰가 못 읽는 HEIC는 JPEG로 바꿔 준다 */
+    private WebResourceResponse serveGuide(String path) {
+        try {
+            String[] p = path.split("/", 2);
+            if (p.length < 2) return null;
+            String name = java.net.URLDecoder.decode(p[1], "UTF-8");
+            if (name.contains("/") || name.contains("..")) return null;
+            File src = new File(new File(getFilesDir(), "guides/" + safeKey(p[0])), name);
+            if (!src.isFile()) return null;
+            String ext = name.replaceAll("^.*\\.", "").toLowerCase(java.util.Locale.ROOT);
+            if (!ext.matches("jpe?g|png|webp|heic|heif|gif")) return null;
+            WebResourceResponse r;
+            if (ext.matches("heic|heif")) {
+                String du = imageData(src, 4096, 90);
+                int c = du.indexOf(',');
+                if (c < 0) return null;
+                r = new WebResourceResponse("image/jpeg", null, new java.io.ByteArrayInputStream(Base64.decode(du.substring(c + 1), Base64.DEFAULT)));
+            } else {
+                String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                r = new WebResourceResponse(mime == null ? "image/jpeg" : mime, null, new FileInputStream(src));
+            }
+            java.util.HashMap<String, String> h = new java.util.HashMap<>(); h.put("Cache-Control", "max-age=31536000");
+            r.setResponseHeaders(h);
+            return r;
+        } catch (Throwable e) { return null; }
     }
     private void pushGuides(String key) {
         String js = "window.chdGuides&&window.chdGuides(" + JSONObject.quote(key) + "," + JSONObject.quote(guidesJson(key)) + ")";
@@ -2206,6 +2237,26 @@ public class MainActivity extends Activity {
         public void removeGuide(String key, String name) {
             if (!trusted || name == null || name.contains("/") || name.contains("..")) return;
             new File(guideDirOf(key), name).delete();
+        }
+
+        /** 넣어 둔 가이드 파일(PDF·텍스트 등)을 다른 앱으로 연다 */
+        @JavascriptInterface
+        public void openGuide(String key, String name) {
+            if (!trusted || name == null || name.contains("/") || name.contains("..")) return;
+            final File f = new File(new File(getFilesDir(), "guides/" + safeKey(key)), name);
+            if (!f.isFile()) return;
+            runOnUiThread(() -> {
+                try {
+                    Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                    String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.replaceAll("^.*\\.", "").toLowerCase(java.util.Locale.ROOT));
+                    Intent v = new Intent(Intent.ACTION_VIEW);
+                    v.setDataAndType(u, mime == null ? "*/*" : mime);
+                    v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(v);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "이 파일을 열 앱이 없어요", Toast.LENGTH_SHORT).show();
+                }
+            });
         }
 
         @JavascriptInterface

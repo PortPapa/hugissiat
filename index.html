@@ -485,6 +485,15 @@ i.v{background:var(--acc)}i.dn{background:#B9B3A8}i.du{background:transparent;bo
 .money-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}.money-row .m{display:block}.money-row .m-l{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:10px 0 6px}.money-row .m-in{position:relative}.money-row input{width:100%;text-align:right;padding-right:30px!important;font-variant-numeric:tabular-nums}.money-row .u{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--sub);pointer-events:none}.money-row .m-h{display:block;font-size:12px;color:var(--sub);margin-top:4px}
 .blog-list{margin:10px 0}.blog-row{display:flex;align-items:center;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line);font-weight:600}.blog-row button{border:0;background:none;color:var(--red);font:inherit;font-size:13px}
 .g-text{width:100%;min-height:120px;margin:6px 0 10px}.g-files{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.g-file{display:flex;align-items:center;gap:10px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);padding:6px 8px}.g-file img{width:40px;height:40px;object-fit:cover;border-radius:8px}.g-ic{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;background:#f3e6e3;color:#c0473a;font-style:normal;font-size:11px;font-weight:800}.g-n{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.g-x{border:0;background:none;font-size:20px;color:var(--sub);width:32px;height:32px}
+.g-file.tap{cursor:pointer}.g-file.tap:active{background:var(--acc-soft)}
+/* 가이드 그림 크게 보기 */
+.gv{position:fixed;inset:0;z-index:90;background:#141613;display:flex;flex-direction:column}
+.gv-bar{flex:none;display:flex;align-items:center;gap:2px;min-height:52px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;color:#fff}
+.gv-n{font-size:14px;font-weight:700;min-width:48px;text-align:center}
+.gv-a{border:0;background:none;color:#fff;font-size:28px;width:40px;height:40px;line-height:1;padding:0 0 4px;opacity:.85}
+.gv-x{margin-left:auto;border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:14px;font-weight:700;border-radius:999px;padding:9px 16px}
+.gv-sc{flex:1;min-height:0;overflow:auto;display:flex;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.gv-sc img{display:block;flex:none;margin:auto;width:100%;height:auto;max-width:none;user-select:none;-webkit-user-drag:none}
 .amt-line{display:block;width:100%;text-align:left;border:0;background:var(--acc-soft,#eef3ea);color:var(--acc-ink,#3f5d3c);border-radius:12px;padding:10px 12px;margin:8px 0 4px;font:inherit;font-size:14px;font-weight:600}.amt-line.empty{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--sub);font-weight:500}
 .rp-money{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}.rp-money div{border-radius:16px;background:var(--acc-soft,#eef3ea);padding:12px}.rp-money span{display:block;font-size:12px;color:var(--sub)}.rp-money b{display:block;font-size:20px;margin:2px 0;font-variant-numeric:tabular-nums;color:var(--acc-ink)}.rp-money small{font-size:12px;color:var(--sub)}
 .rp-top{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-bottom:6px}
@@ -960,7 +969,7 @@ function guideSheet(id,title,after){openAct(b=>{
   const ta=document.createElement('textarea');ta.rows=6;ta.className='g-text';ta.placeholder='가이드 텍스트 붙여 넣기 (필수 키워드, 대가 표기 문구, 사진 조건 등)';ta.value=guideText(id);
   ta.oninput=()=>{try{if(ta.value.trim())localStorage.setItem('chd-guide-'+id,ta.value);else localStorage.removeItem('chd-guide-'+id)}catch(e){}};b.append(ta);
   if(IS_APP&&ChdNative.pickGuide){
-    const fl=el('div','g-files');const draw=list=>{fl.innerHTML='';list.forEach(f=>{const r=el('div','g-file');if(f.thumb){const im=document.createElement('img');im.src=f.thumb;im.alt='';r.append(im)}else r.append(el('i','g-ic',f.kind==='pdf'?'PDF':'TXT'));r.append(el('span','g-n',f.name));const d=el('button','g-x','×');d.type='button';d.setAttribute('aria-label','빼기');d.onclick=()=>{ChdNative.removeGuide(String(id),f.name);recPatch(id,st=>{if(st.drive)st.drive.sig=''});draw(guideList(id))};r.append(d);fl.append(r)})};
+    const fl=el('div','g-files');const draw=list=>{fl.innerHTML='';list.forEach(f=>{const r=el('div','g-file tap');r.setAttribute('role','button');r.onclick=()=>guideOpen(id,list,f);if(f.thumb){const im=document.createElement('img');im.src=f.thumb;im.alt='';r.append(im)}else r.append(el('i','g-ic',f.kind==='pdf'?'PDF':'TXT'));r.append(el('span','g-n',f.name));const d=el('button','g-x','×');d.type='button';d.setAttribute('aria-label','빼기');d.onclick=e=>{e.stopPropagation();ChdNative.removeGuide(String(id),f.name);recPatch(id,st=>{if(st.drive)st.drive.sig=''});draw(guideList(id))};r.append(d);fl.append(r)})};
     draw(guideList(id));b.append(fl);
     const onG=()=>{window.chdGuides=(k,js)=>{if(String(k)!==safeK(id))return;let l=[];try{l=JSON.parse(js)}catch(e){}draw(l);recPatch(id,st=>{if(st.drive)st.drive.sig=''});toast('가이드를 넣었어요')}};
     if(ChdNative.pickGuideImages){const gr=el('div','done-row');const a1=el('button','e-btn','+ 캡처 사진 (여러 장)');a1.type='button';a1.onclick=()=>{onG();ChdNative.pickGuideImages(String(id))};const a2=el('button','e-btn','+ PDF·파일');a2.type='button';a2.onclick=()=>{onG();ChdNative.pickGuide(String(id))};gr.append(a1,a2);b.append(gr)}
@@ -968,6 +977,41 @@ function guideSheet(id,title,after){openAct(b=>{
   }else b.append(el('div','e-tip','PDF·캡처 넣기는 앱을 업데이트하면 돼요'));
   const ok=el('button','e-btn primary','완료');ok.type='button';ok.onclick=()=>{closeAct();if(after)setTimeout(after,300)};b.append(ok);
 })}
+/* 넣어 둔 가이드 다시 보기: 그림은 앱 안에서 크게(앱 0.9.27~), PDF·텍스트 파일은 다른 앱으로 연다 */
+function guideOpen(id,list,f){
+  if(f.thumb||f.kind==='img'){const ims=list.filter(x=>x.full);if(!f.full||!ims.length){toast('앱을 업데이트하면 크게 볼 수 있어요');return}guideView(ims,ims.indexOf(f));return}
+  if(IS_APP&&ChdNative.openGuide)ChdNative.openGuide(String(id),f.name);else toast('앱을 업데이트하면 열 수 있어요');
+}
+/* 가이드 그림 크게 보기: 화면 너비에 맞춰 띄운다(긴 캡처는 위아래로 넘겨 읽는다).
+   두 손가락으로 벌리거나 두 번 톡 하면 확대, 확대하지 않았을 때 옆으로 밀면 다음 그림. 뒤로 가기나 "닫기"로 닫는다 */
+function guideView(items,i){
+  if(LBX){try{LBX.remove()}catch(e){}LBX=null}
+  const gv=el('div','gv'),bar=el('div','gv-bar'),sc=el('div','gv-sc'),im=document.createElement('img');im.alt='';im.draggable=false;
+  const prev=el('button','gv-a','‹'),cnt=el('span','gv-n',''),next=el('button','gv-a','›'),x=el('button','gv-x','닫기');
+  [prev,next,x].forEach(b=>{b.type='button'});prev.setAttribute('aria-label','이전 그림');next.setAttribute('aria-label','다음 그림');
+  let z=1;   // 1 = 화면 너비에 맞춤
+  /* 확대 비율을 바꾸되, 화면의 (cx,cy)에 있던 그림 속 점이 그 자리에 머물게 한다 */
+  const zoom=(nz,cx,cy)=>{nz=Math.max(1,Math.min(6,nz));const a=im.getBoundingClientRect();
+    if(!a.width||!a.height){z=nz;im.style.width=(z*100)+'%';return}
+    const fx=Math.max(0,Math.min(1,(cx-a.left)/a.width)),fy=Math.max(0,Math.min(1,(cy-a.top)/a.height));
+    z=nz;im.style.width=(z*100)+'%';const b=im.getBoundingClientRect();
+    sc.scrollLeft+=b.left+fx*b.width-cx;sc.scrollTop+=b.top+fy*b.height-cy};
+  const show=k=>{i=(k+items.length)%items.length;const f=items[i];z=1;im.style.width='100%';sc.scrollLeft=0;sc.scrollTop=0;
+    cnt.textContent=(i+1)+' / '+items.length;im.src=f.thumb||f.full;
+    const big=new Image();big.onload=()=>{if(items[i]===f&&gv.isConnected)im.src=f.full};big.src=f.full};
+  const close=()=>{gv.remove();if(LBX===gv)LBX=null};
+  prev.onclick=()=>show(i-1);next.onclick=()=>show(i+1);x.onclick=close;
+  let d0=0,z0=1,t0=null,last=0;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  sc.addEventListener('touchstart',e=>{if(e.touches.length===2){d0=dist(e.touches);z0=z;t0=null}else if(e.touches.length===1)t0={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
+  sc.addEventListener('touchmove',e=>{if(e.touches.length===2&&d0){if(e.cancelable)e.preventDefault();
+    zoom(z0*dist(e.touches)/d0,(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2)}},{passive:false});
+  sc.addEventListener('touchend',e=>{if(e.touches.length){if(e.touches.length<2)d0=0;return}d0=0;if(!t0)return;
+    const c=e.changedTouches[0],dx=c.clientX-t0.x,dy=c.clientY-t0.y;t0=null;
+    if(z===1&&items.length>1&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){show(i+(dx<0?1:-1));return}
+    if(Math.abs(dx)<8&&Math.abs(dy)<8){const now=Date.now();if(now-last<300){last=0;zoom(z>1?1:2.5,c.clientX,c.clientY)}else last=now}},{passive:true});
+  if(items.length>1)bar.append(prev,cnt,next);bar.append(x);sc.append(im);gv.append(bar,sc);document.body.append(gv);LBX=gv;show(i);
+}
 /* ---------- 기록의 캠페인 정보: 블로그·플랫폼·마감일·금액·가이드 ---------- */
 function campText(f,id){f=f||{};const p=[];if(f.blog&&getBlogs().length>1)p.push(f.blog);if(f.platform)p.push(f.platform);if(f.due)p.push(dday(f.due));if(+f.value)p.push('협찬 '+won(f.value));if(+f.fee)p.push('원고료 '+won(f.fee));const g=id?guideCount(id):0;if(g)p.push('가이드 '+g);return p.join(' · ')}
 function campLabel(){if(!S)return '';return campText(S.f,PLACE&&PLACE.id)}
