@@ -439,6 +439,11 @@ body[data-tab=memo] #viewMemo,body[data-tab=plans] #viewPlans,body[data-tab=todo
 #dprog.wait .dp-bar i{width:30%!important;animation:dpw 1.1s ease-in-out infinite}@keyframes dpw{0%{transform:translateX(-110%)}100%{transform:translateX(350%)}}
 .dp-s{font-size:13px;color:var(--sub)}.dp-s:empty{display:none}
 #dprog{cursor:pointer}#dprog.min{left:auto;right:12px;max-width:none;width:auto;padding:8px 12px;border-radius:999px}#dprog.min .dp-s,#dprog.min .dp-bar{display:none}#dprog.min .dp-h b{font-size:13px}#dprog.bad b{color:var(--red)}#dprog.bad .dp-bar{display:none}
+/* 다 끝나면 100% 자리에 체크가 그려진다 */
+.dp-ck{display:none;flex:none;width:22px;height:22px}.dp-ck circle{fill:var(--acc);transform-origin:11px 11px;transform:scale(0)}.dp-ck path{fill:none;stroke:var(--on-acc);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:14;stroke-dashoffset:14}
+#dprog.ok .dp-p{display:none}#dprog.ok .dp-ck{display:block}#dprog.ok .dp-ck circle{animation:dpck .22s ease-out forwards}#dprog.ok .dp-ck path{animation:dpcd .32s .16s ease-out forwards}
+@keyframes dpck{to{transform:scale(1)}}@keyframes dpcd{to{stroke-dashoffset:0}}#dprog.min .dp-ck{width:18px;height:18px}
+@media(prefers-reduced-motion:reduce){#dprog.ok .dp-ck circle{animation:none;transform:scale(1)}#dprog.ok .dp-ck path{animation:none;stroke-dashoffset:0}}
 .e-btn.drive:disabled,.e-btn.drive.busy{opacity:1;background:linear-gradient(90deg,var(--acc-soft) var(--p,0%),var(--card) var(--p,0%))}
 #easy.is-done{min-height:calc(100dvh - 150px);display:flex;flex-direction:column;justify-content:center}#easy.is-done .e-q{text-align:center}
 .card{position:relative}.fav-b{position:absolute;top:6px;right:8px;color:#fff;font-size:16px;text-shadow:0 1px 4px rgba(0,0,0,.35)}
@@ -557,7 +562,7 @@ body.sheet #sheetBg{opacity:1;pointer-events:auto}body.sheet #sheet{transform:no
 #toast .undo{border:0;background:none;color:var(--blush);font:inherit;font-weight:800;padding:2px 0}
 .danger-link{text-align:center;margin-top:14px}.danger-link button{border:0;background:none;color:var(--red);font:inherit;font-size:14px;padding:8px}
 .e-btn.danger{color:var(--red);border-color:#E9C4C0}
-#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:60}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:74} /* 아래 시트(#act 73)보다 위: 창이 떠 있어도 안내가 보이게 */
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 /* ---------- 쉬운 모드 ---------- */
 body.easy .wrap,body.easy #fabPreview,body.easy #btnSample,body.easy #btnCopy,body.easy #btnDown,body.easy .progress{display:none!important}
@@ -609,6 +614,10 @@ body.flow>#easy,body.flow>.wrap{flex:1 0 auto;width:100%}
 .fbar{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;margin:-4px 0 -2px;scrollbar-width:none}.fbar::-webkit-scrollbar{display:none}.fchip{flex:none;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;color:var(--ink);white-space:nowrap}.fchip.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:700}.fchip i{width:8px;height:8px;border-radius:50%}.fsep{flex:none;width:1px;background:var(--line);margin:6px 2px}
 .memo-row.edit{cursor:default;border-color:var(--acc)}.memo-row.edit textarea{margin:2px 0 8px;font-size:15px;line-height:1.55}.mr-acts{display:flex;gap:6px;flex-wrap:wrap}.mr-acts button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;color:var(--ink)}.mr-acts .pri{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:700}.mr-acts .del{color:var(--red);border-color:#E9C4C0;margin-left:auto}
 @media(prefers-reduced-motion:reduce){.skel i,.cfm{animation:none}.sw,.sw i{transition:none}}
+/* 빠졌거나 잘못 적은 칸: 좌우로 짧게 흔들어 어느 칸인지 알려 준다. 빨강은 마감 전용이라 테두리는 포인트 색 */
+.shk{animation:shk .36s ease-in-out}input.shk,textarea.shk{outline:3px solid var(--acc-soft);border-color:var(--acc)!important}
+@keyframes shk{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@media(prefers-reduced-motion:reduce){.shk{animation:none}}
 .has-inf{display:flex;align-items:center;gap:4px}#act h3.has-inf{margin-bottom:10px}
 .inf{position:relative;flex:none;width:28px;height:28px;border:0;background:none;color:var(--sub);padding:4px;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .inf::after{content:'';position:absolute;inset:-8px}.inf svg{width:20px;height:20px;display:block}.inf.on{color:var(--acc-ink);background:var(--acc-soft)}
@@ -946,7 +955,7 @@ function blogSheet(){openAct(b=>{
   b.append(...hInfo('내 블로그',['블로그를 여러 개 쓰면 기록마다 블로그를 고르고, 드라이브에 블로그별 폴더로 나눠 저장해요.','후기씨앗 / 블로그 이름 / 2026년 11월 / 05 가게',sharedOk()?'블로그 이름을 누르면 저장 위치를 바꿀 수 있어요. 배우자나 팀이 공유해 준 폴더에도 저장돼요.':'']));
   const list=el('div','blog-list');const draw=()=>{list.innerHTML='';getBlogs().forEach((x,i)=>{const r=el('div','blog-row');const nm=el('span','',x.name);if(sharedOk()){const loc=el('small','blog-loc',x.folder&&x.folder.id?'공유 폴더 · '+(x.folder.name||''):'내 드라이브');nm.append(loc);nm.style.cursor='pointer';nm.onclick=()=>blogLocSheet(x.name)}r.append(nm);const d=el('button','',' 삭제');d.type='button';d.onclick=()=>{const a=getBlogs();a.splice(i,1);setSettings({blogs:a});draw();renderMe()};r.append(d);list.append(r)});if(!getBlogs().length)list.append(el('div','e-tip','아직 없어요. 블로그를 하나만 쓰면 비워 둬도 돼요.'))};draw();
   const inp=document.createElement('input');inp.type='text';inp.placeholder='블로그 이름 (예: 맛집 블로그)';inp.autocomplete='off';
-  const add=el('button','e-btn primary','추가');add.type='button';add.onclick=()=>{const n=inp.value.trim().replace(/[\\/]/g,' ');if(!n)return;const a=getBlogs();if(a.some(x=>x.name===n)){toast('이미 있어요');return}a.push({name:n});setSettings({blogs:a});inp.value='';draw();renderMe()};
+  const add=el('button','e-btn primary','추가');add.type='button';add.onclick=()=>{const n=inp.value.trim().replace(/[\\/]/g,' ');if(!n){shake(inp);return}const a=getBlogs();if(a.some(x=>x.name===n)){shake(inp);toast('이미 있어요');return}a.push({name:n});setSettings({blogs:a});inp.value='';draw();renderMe()};
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add.click()}};
   b.append(list,inp,add);
 
@@ -1064,8 +1073,10 @@ function afterFetchProduct(d){
 function scheduleUse(P){if(!(IS_APP&&ChdNative.scheduleReminder))return;const base=new Date();base.setHours(20,0,0,0);
   [3,7].forEach(n=>{const at=new Date(base.getTime()+n*864e5);ChdNative.scheduleReminder(String(P.id)+'-d'+n,String(at.getTime()),P.name+' '+n+'일 써보니 어때요?','사용 일지 한 줄 남겨요. 누르면 바로 메모해요.')})}
 function useDay(t){const v=V('visitDate');if(!v)return 0;const [y,m,d]=v.split('-').map(Number);const a=new Date(y,m-1,d),b=new Date(t);b.setHours(0,0,0,0);return Math.floor((b-a)/864e5)+1}
+/* 링크 자체가 잘못된 오류(가져오기 실패와 구분): 입력칸을 흔들어 알려 준다 */
+function linkErr(m){const e=new Error(m);e.input=true;return e}
 async function fetchPlace(input){
-  input=String(input||'').trim();if(!input)throw new Error('링크를 붙여넣어 주세요');
+  input=String(input||'').trim();if(!input)throw linkErr('링크를 붙여넣어 주세요');
   {const pm=input.match(PROD_RE);if(pm)return fetchProduct(pm[0])}
   if(IS_APP&&/naver\.me\//.test(input)){try{const m0=input.match(/https?:\/\/naver\.me\/[^\s]+/);if(m0){const fu=(await nativeGet(m0[0])).url||'';if(PROD_RE.test(fu))return fetchProduct(fu)}}catch(e){}}
   if(!IS_APP){
@@ -1074,11 +1085,11 @@ async function fetchPlace(input){
   }
   let id=/^\d{4,12}$/.test(input)?input:null;
   if(!id){
-    const m=input.match(/https?:\/\/[^\s]+/);if(!m)throw new Error('네이버 플레이스 링크를 찾지 못했어요');
+    const m=input.match(/https?:\/\/[^\s]+/);if(!m)throw linkErr('네이버 플레이스 링크를 찾지 못했어요');
     let host='';try{host=new URL(m[0]).hostname}catch(x){}
-    if(!/(^|\.)naver\.(me|com)$/.test(host))throw new Error('네이버 지도/플레이스 링크가 아니에요');
+    if(!/(^|\.)naver\.(me|com)$/.test(host))throw linkErr('네이버 지도/플레이스 링크가 아니에요');
     let fu=m[0];if(host==='naver.me')fu=(await nativeGet(m[0])).url||'';
-    const mm=fu.match(/[?&]pinId=(\d+)/)||fu.match(/place\/(\d+)/)||fu.match(/\/(\d{5,})(?:[/?#]|$)/);if(!mm)throw new Error('가게(플레이스) 링크가 아닌 것 같아요');id=mm[1];
+    const mm=fu.match(/[?&]pinId=(\d+)/)||fu.match(/place\/(\d+)/)||fu.match(/\/(\d{5,})(?:[/?#]|$)/);if(!mm)throw linkErr('가게(플레이스) 링크가 아닌 것 같아요');id=mm[1];
   }
   const r=await nativeGet(`https://m.place.naver.com/place/${id}/home`);
   const d=placeFromHtml(id,r.url,r.body||'');if(!d||!d.name)throw new Error('가게 정보를 못 가져왔어요');return d;
@@ -1311,6 +1322,8 @@ const kwList=()=>V('keywords').split(/[\n,]/).map(x=>x.trim()).filter(Boolean);
 const norm=s=>String(s||'').replace(/[\s()（）]/g,'');
 const uniq=a=>[...new Set(a)];
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800)}
+/* 빠졌거나 잘못 적은 칸을 좌우로 짧게 흔들어 어느 칸인지 알려 준다(토스트와 같이 쓴다) */
+function shake(n){try{if(!n)return;n.classList.remove('shk');void n.offsetWidth;n.classList.add('shk');clearTimeout(n._sk);n._sk=setTimeout(()=>n.classList.remove('shk'),1800)}catch(e){}}
 
 /* ---------- 필드 정의 ---------- */
 const R=(id,label,opts,x={})=>({id,label,type:'radio',opts,...x});
@@ -2031,7 +2044,7 @@ window.chdDrive=s=>{
   if(o.op==='sharedOff'){if(!o.ok)toast('끄지 못했어요. 잠시 뒤 다시 해 주세요');return}
   if(o.op==='sharePub'){if(o.unshared)return;if(!o.ok){localStorage.removeItem('chd-share-sig');toast(o.error||'공유하지 못했어요');return}if(o.shared)toast(o.shared+'에게 공유했어요. 상대는 앱의 기록 공유에서 "공유받은 기록 연결"을 누르면 돼요');try{if(TAB==='me')renderMe()}catch(e){}return}
   if(o.op==='wait'){const rid=String(o.rid||'');if(rid)delete UPQ[rid];const b=$('#btnDrive');if(b&&(!rid||rid===curRid())){b.disabled=false;b.classList.remove('busy');b.style.removeProperty('--p');driveLbl('와이파이 기다리는 중')}
-    if(DP.on&&DP.op==='save')dpEnd(true,'와이파이에 연결되면 올려요');else if(Date.now()-(window.__wifiT||0)>4000)toast((o.name?o.name+' · ':'')+'와이파이에 연결되면 올려요');window.__wifiT=Date.now();refreshCard(rid);return}
+    if(DP.on&&DP.op==='save')dpEnd(true,'와이파이에 연결되면 올려요',true);else if(Date.now()-(window.__wifiT||0)>4000)toast((o.name?o.name+' · ':'')+'와이파이에 연결되면 올려요');window.__wifiT=Date.now();refreshCard(rid);return}
   if(o.op==='trash'){toast(o.ok?'드라이브 폴더를 휴지통으로 옮겼어요 (30일 안에 되살릴 수 있어요)':'드라이브 폴더를 지우지 못했어요');return}
   const rid=o.rid!=null?String(o.rid):'',mine=!rid||rid===curRid();
   const q=rid?UPQ[rid]:null;
@@ -2069,7 +2082,7 @@ function shareSheet(){const sh=shareSet();openAct(b=>{
   const em=document.createElement('input');em.type='email';em.placeholder='상대 구글 계정 이메일';em.value=sh.email||'';em.autocomplete='off';
   b.append(el('div','e-label','보일 이름'),lb,el('div','e-label','공유할 사람'),em);
   const go=el('button','e-btn primary',sh.on?'저장':'공유하기');go.type='button';
-  go.onclick=()=>{const e=em.value.trim(),l=lb.value.trim()||'공유한 사람';if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('이메일을 확인해 주세요');return}
+  go.onclick=()=>{const e=em.value.trim(),l=lb.value.trim()||'공유한 사람';if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){shake(em);toast('이메일을 확인해 주세요');return}
     const old=sh.on&&sh.email&&sh.email.toLowerCase()!==e.toLowerCase()?sh.email:'';
     if(old)ChdNative.driveSave(JSON.stringify({op:'sharePub',email:old,unshare:true}));
     setSettings({share:{on:true,email:e,label:l}});closeAct();toast('공유하는 중이에요');pushShare(true,sh.on&&!old?{}:{email:e})};
@@ -2127,7 +2140,7 @@ function mergeWebInbox(o){
 /* ---------- 드라이브 진행률: 단계 · 퍼센트 · 남은 시간 ---------- */
 const DP={on:false,op:'',t0:0,d0:0,h:0};
 function dpShow(op,name){
-  let c=$('#dprog');if(!c){c=el('div','');c.id='dprog';c.setAttribute('role','status');c.innerHTML='<div class="dp-h"><b></b><span class="dp-p"></span></div><div class="dp-bar"><i></i></div><div class="dp-s"></div>';document.body.append(c)}
+  let c=$('#dprog');if(!c){c=el('div','');c.id='dprog';c.setAttribute('role','status');c.innerHTML='<div class="dp-h"><b></b><span class="dp-p"></span><svg class="dp-ck" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11"/><path d="M6.4 11.5l3.1 3.1 6.2-6.6"/></svg></div><div class="dp-bar"><i></i></div><div class="dp-s"></div>';document.body.append(c)}
   clearTimeout(DP.h);Object.assign(DP,{on:true,op,t0:0,d0:0,name:name||''});
   c.className='show wait'+(DP.min?' min':'');c.querySelector('b').textContent=({save:'드라이브에 올리는 중',backup:'백업하는 중',restore:'백업 받아오는 중'}[op]||'저장 중')+(name?' · '+name:'');
   c.onclick=()=>{if(DP.op==='save'&&DP.on){DP.min=!DP.min;c.classList.toggle('min',DP.min)}};
@@ -2147,7 +2160,8 @@ window.chdProgress=str=>{let o={};try{o=JSON.parse(str)}catch(e){return}
   if(o.rid&&UPQ[o.rid])UPQ[o.rid].p=pc;
   const b=$('#btnDrive');if(b&&o.op==='save'&&!prep&&(!o.rid||String(o.rid)===curRid())){b.classList.add('busy');b.style.setProperty('--p',pc+'%');driveLbl('저장하는 중 '+pc+'%')}
 };
-function dpEnd(ok,msg){const c=$('#dprog');DP.on=false;if(!c)return;c.classList.remove('wait');c.classList.toggle('bad',!ok);
+/* 잘 끝나면 100% 자리에 체크를 그린다. plain=끝난 게 아니라 미뤄 둔 안내(와이파이 대기)라서 체크를 그리지 않는다 */
+function dpEnd(ok,msg,plain){const c=$('#dprog');DP.on=false;if(!c)return;c.classList.remove('wait');c.classList.toggle('bad',!ok);c.classList.toggle('ok',!!ok&&!plain);
   if(ok)c.querySelector('.dp-bar i').style.width='100%';c.querySelector('.dp-p').textContent=ok?'100%':'';c.querySelector('b').textContent=msg;c.querySelector('.dp-s').textContent='';
   clearTimeout(DP.h);DP.h=setTimeout(()=>c.classList.remove('show'),ok?2400:4000)}
 function svgIcon(){const s=document.createElement('span');s.style.display='inline-flex';s.innerHTML="<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M6.173 21a2.03 2.03 0 0 1-1.652-.954l-2.369-4.103c-.229-.464-.312-.949-.176-1.459l.176-.426L7.985 3.955A2.04 2.04 0 0 1 9.638 3h4.724c.3.016.484.044.765.169c.38.17.664.44.888.786l5.833 10.103a2.03 2.03 0 0 1 0 1.885l-2.369 4.103a2.04 2.04 0 0 1-.888.786c-.281.125-.465.153-.765.168Zm2.94-5l-1.732 3l10.389-.005L19.506 16Zm-5.187-1l1.723 3l5.196-9l-1.732-3Zm6.342-1h3.464L12 11Zm.577-9l5.197 9h3.464l-5.2-8.994Z\"/></svg>";return s}
@@ -2333,7 +2347,7 @@ function groupEditor(g,after){openAct(b=>{
   b.append(el('div','e-label','자세히'),dt,el('div','e-label','이름'),nm);
   const ch=el('div','done-row');
   const sv=el('button','e-btn primary','저장');sv.type='button';
-  sv.onclick=()=>{if(!st.with.length){toast('누구랑인지 골라주세요');return}
+  sv.onclick=()=>{if(!st.with.length){shake(b.querySelector('.chips'));toast('누구랑인지 골라주세요');return}
     const gs=getGroups();const item={id:g?g.id:'g'+Date.now(),with:st.with,detail:st.detail.trim(),name:st.name.trim()};
     const i=gs.findIndex(x=>x.id===item.id);i>=0?gs[i]=item:gs.push(item);setGroups(gs);toast('저장했어요');after&&after()};
   ch.append(sv);
@@ -2574,11 +2588,11 @@ function openPlanSheet(P,keep){
       if(st.day!=='미정'){
         let d=new Date();d.setSeconds(0,0);
         if(st.day==='내일')d.setDate(d.getDate()+1);else if(st.day==='모레')d.setDate(d.getDate()+2);
-        else if(st.day==='날짜 선택'){if(!st.date){toast('날짜를 골라주세요');return}const [y,m,dd]=st.date.split('-').map(Number);d=new Date(y,m-1,dd)}
+        else if(st.day==='날짜 선택'){if(!st.date){shake(dIn);toast('날짜를 골라주세요');return}const [y,m,dd]=st.date.split('-').map(Number);d=new Date(y,m-1,dd)}
         if(st.time){const [hh,mm]=st.time.split(':').map(Number);d.setHours(hh,mm,0,0);label=st.time}else{d.setHours(21,0,0,0);label=''}
         when=d;noTime=!st.time;
       }
-      if(P.product&&!st.due){toast('후기 마감일을 적어 주세요');return}
+      if(P.product&&!st.due){shake(dueIn);toast('후기 마감일을 적어 주세요');return}
       if(st.blog)setSettings({lastBlog:st.blog});
       const r=addPlan(P,{when,label,noTime,platform:st.platform,due:st.due,value:st.value||0,fee:st.fee||0,blog:st.blog||''});closeAct();
       toast(r&&IS_APP?`저장했어요. ${fmtTime(r)}에 알려드릴게요`:'저장했어요');
@@ -2733,7 +2747,7 @@ function easyCards(){
     const go2=el('button','e-btn primary','가져오기');go2.type='button';
     const msg=el('div','e-tip','');
     const run=async()=>{go2.disabled=true;go2.textContent='가져오는 중…';msg.textContent='';msg.append(skel());
-      try{const d=await fetchPlace(inp.value);go2.disabled=false;go2.textContent='가져오기';msg.textContent='';afterFetch(d)}catch(e){msg.textContent=e.message||String(e);go2.disabled=false;go2.textContent='가져오기'}};
+      try{const d=await fetchPlace(inp.value);go2.disabled=false;go2.textContent='가져오기';msg.textContent='';afterFetch(d)}catch(e){msg.textContent=e.message||String(e);go2.disabled=false;go2.textContent='가져오기';if(e&&e.input)shake(inp)}};
     go2.onclick=run;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};
     if(RESUME&&RESUME.name){
       const r=RESUME;let st=0;try{st=(JSON.parse(localStorage.getItem('chd-memo-v2-'+r.id)||'{}').step||0)}catch(e){}
@@ -3080,7 +3094,7 @@ function manualStart(){openAct(b=>{
   const inp=document.createElement('input');inp.type='text';inp.placeholder='가게 또는 제품 이름';
   const box=el('div','chips');box.style.marginTop='10px';
   Object.entries(CATS).forEach(([k,c])=>{const x=el('button','chip'+(st.cat===k?' on':''),c.label);x.type='button';x.onclick=()=>{st.cat=k;box.querySelectorAll('.chip').forEach(y=>y.classList.toggle('on',y===x))};box.append(x)});
-  const mk=()=>{const v=inp.value.trim();if(!v){inp.focus();toast('이름을 적어주세요');return null}const pr=st.cat==='product';return {id:'m'+Date.now(),name:v,category:CATS[st.cat].label,manual:true,photos:[],product:pr,type:pr?'product':''}};
+  const mk=()=>{const v=inp.value.trim();if(!v){inp.focus();shake(inp);toast('이름을 적어주세요');return null}const pr=st.cat==='product';return {id:'m'+Date.now(),name:v,category:CATS[st.cat].label,manual:true,photos:[],product:pr,type:pr?'product':''}};
   const row=el('div','done-row');
   const go=el('button','e-btn primary','지금 쓰기');go.type='button';
   go.onclick=()=>{const P=mk();if(!P)return;closeAct();applyPlace(P);S.cat=st.cat;S.photos=flowOf(st.cat);S.f.biz=P.name;if(P.product)S.f.visitDate=today();save();renderEasy();if(P.product)scheduleUse(P)};
@@ -3454,7 +3468,7 @@ function addPlanFlow(){openAct(b=>{
   const inp=document.createElement('input');inp.type='text';inp.placeholder='네이버 지도 · 스마트스토어 · 쿠팡 링크';inp.autocomplete='off';
   const go=el('button','e-btn primary','가져오기');go.type='button';const msg=el('div','e-tip','');
   const run=async()=>{go.disabled=true;go.textContent='가져오는 중…';msg.textContent='';msg.append(skel());
-    try{openPlanSheet(sanitize(await fetchPlace(inp.value)))}catch(e){msg.textContent=e.message||String(e);go.disabled=false;go.textContent='가져오기'}};
+    try{openPlanSheet(sanitize(await fetchPlace(inp.value)))}catch(e){msg.textContent=e.message||String(e);go.disabled=false;go.textContent='가져오기';if(e&&e.input)shake(inp)}};
   go.onclick=run;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};
   const nb=el('button','e-btn','직접 입력하기');nb.type='button';nb.style.marginTop='8px';nb.onclick=()=>manualStart();
   b.append(inp,go,msg,el('div','or-line','또는'),nb);setTimeout(()=>inp.focus(),250);
@@ -4000,7 +4014,7 @@ function pasteSheet(prefill){openAct(b=>{
   const inp=document.createElement('input');inp.type='text';inp.placeholder='네이버 지도 · 스마트스토어 · 쿠팡 링크';inp.autocomplete='off';inp.value=prefill||'';
   const go=el('button','e-btn primary','가져오기');go.type='button';const msg=el('div','e-tip','');
   const run=async()=>{go.disabled=true;go.textContent='가져오는 중…';msg.textContent='';msg.append(skel());
-    try{const d=await fetchPlace(inp.value);closeAct();afterFetch(d)}catch(e){msg.textContent=e.message||String(e);go.disabled=false;go.textContent='가져오기'}};
+    try{const d=await fetchPlace(inp.value);closeAct();afterFetch(d)}catch(e){msg.textContent=e.message||String(e);go.disabled=false;go.textContent='가져오기';if(e&&e.input)shake(inp)}};
   go.onclick=run;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};
   const nb=el('button','e-btn','직접 입력하기');nb.type='button';nb.style.marginTop='8px';nb.onclick=()=>manualStart();
   b.append(el('h3','','캠페인 추가'),inp,go,msg,el('div','or-line','또는'),nb);setTimeout(()=>inp.focus(),250);
@@ -4079,7 +4093,7 @@ function renderMemo(){const v=$('#viewMemo');v.innerHTML='';const all=allMemos()
     const key=x.id+':'+x.i;
     if(MEMO_EDIT===key){const bx=el('div','memo-row edit');const ta=document.createElement('textarea');ta.value=x.text;ta.rows=Math.min(8,Math.max(2,Math.ceil(x.text.length/22)));
       const row=el('div','mr-acts');const A=(l,c,fn)=>{const q=el('button',c,l);q.type='button';q.onclick=fn;row.append(q)};
-      A('저장','pri',()=>{if(!setMemoText(x.id,x.i,ta.value)){toast('내용을 적어 주세요');return}MEMO_EDIT=null;renderMemo();toast('고쳤어요')});
+      A('저장','pri',()=>{if(!setMemoText(x.id,x.i,ta.value)){shake(ta);toast('내용을 적어 주세요');return}MEMO_EDIT=null;renderMemo();toast('고쳤어요')});
       A('옮기기','',()=>{setMemoText(x.id,x.i,ta.value);pickPlaceFor('어느 가게 메모예요?',x.id,[x.i],()=>{MEMO_EDIT=null})});
       A('취소','',()=>{MEMO_EDIT=null;renderMemo()});
       A('삭제','del',()=>{MEMO_EDIT=null;delMemo(x.place,x.i)});
@@ -4132,7 +4146,7 @@ function pickPlaceFor(title,fromId,idxs,after){openAct(b=>{
 function memoAction(place,i,redraw){const m=getQM(place.id)[i];if(!m)return;openAct(b=>{
   const ta=document.createElement('textarea');ta.value=m.text;ta.rows=Math.min(8,Math.max(3,Math.ceil(m.text.length/22)));
   b.append(el('h3','',hhmm(m.t)),ta);const ch=el('div','e-choices');
-  const sv=el('button','e-btn primary','저장');sv.type='button';sv.onclick=()=>{if(!setMemoText(place.id,i,ta.value)){toast('내용을 적어 주세요');return}closeAct();redraw&&redraw();renderView();toast('고쳤어요')};
+  const sv=el('button','e-btn primary','저장');sv.type='button';sv.onclick=()=>{if(!setMemoText(place.id,i,ta.value)){shake(ta);toast('내용을 적어 주세요');return}closeAct();redraw&&redraw();renderView();toast('고쳤어요')};
   const mv=el('button','e-btn','다른 가게로 옮기기');mv.type='button';mv.onclick=()=>{setMemoText(place.id,i,ta.value);pickPlaceFor('어느 가게 메모예요?',place.id,[i],redraw)};
   const dl=el('button','e-btn danger','삭제');dl.type='button';dl.onclick=()=>{closeAct();delMemo(place,i,redraw)};
   ch.append(sv,mv,dl);b.append(ch);
@@ -4429,7 +4443,7 @@ function deleteAllSheet(){openAct(b=>{
   b.append(el('h3','','모든 데이터를 지울까요?'),el('div','e-tip','이 폰의 기록, 현장 메모, 사진, 갈 곳, 설정이 모두 지워지고 되돌릴 수 없어요. 구글 드라이브에 저장한 파일은 그대로 남아요.'));
   const inp=document.createElement('input');inp.type='text';inp.placeholder='지우려면 "삭제"라고 입력';
   const row=el('div','done-row');const no=el('button','e-btn primary','취소');no.type='button';no.onclick=closeAct;
-  const yes=el('button','e-btn danger','모두 지우기');yes.type='button';yes.onclick=()=>{if(inp.value.trim()!=='삭제'){toast('"삭제"라고 입력해 주세요');inp.focus();return}
+  const yes=el('button','e-btn danger','모두 지우기');yes.type='button';yes.onclick=()=>{if(inp.value.trim()!=='삭제'){shake(inp);toast('"삭제"라고 입력해 주세요');inp.focus();return}
     if(IS_APP&&ChdNative.deleteAll)ChdNative.deleteAll();const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('chd-'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));
     closeAct();toast('모두 지웠어요');setTimeout(()=>location.reload(),700)};
   row.append(no,yes);b.append(inp,row);
