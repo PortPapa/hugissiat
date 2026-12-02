@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>후기씨앗</title>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/gh/projectnoonnu/2404@1.0/Freesentation-4Regular.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/gh/projectnoonnu/2404@1.0/Freesentation-7Bold.woff2">
@@ -163,6 +163,8 @@ body.act #actBg{opacity:1;pointer-events:auto}body.act #act{transform:none}
 #tabbar button.on{color:var(--acc-ink)}
 body:not(.flow){padding-bottom:76px}
 html,body{overscroll-behavior:none}
+/* 화면 전체가 두 손가락·두 번 톡으로 커지지 않게 한다. 확대는 가이드 그림·사진 크게 보기 안에서만(직접 만든 확대) */
+html,body{touch-action:pan-x pan-y}
 
 body:not(.flow) .e-foot{bottom:64px}
 body:not(.flow) #easy,body:not(.flow) .wrap,body:not(.flow) #fabPreview{display:none!important}
