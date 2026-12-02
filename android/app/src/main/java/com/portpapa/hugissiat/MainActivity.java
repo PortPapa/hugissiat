@@ -209,6 +209,10 @@ public class MainActivity extends Activity {
     private final ExecutorService upq = Executors.newSingleThreadExecutor();
     private final java.util.concurrent.atomic.AtomicInteger upWait = new java.util.concurrent.atomic.AtomicInteger(0);
     private volatile String upRid = "", upName = "";
+    /** 올리기 멈추기(0.9.28~): 이 번호가 바뀌면 그 전에 시작했거나 줄 서 있던 업로드는 모두 멈춘다. 알림의 멈추기 버튼도 이 번호를 올린다 */
+    static final java.util.concurrent.atomic.AtomicInteger UP_GEN = new java.util.concurrent.atomic.AtomicInteger(0);
+    private volatile int upGenRun = 0;
+    static void stopUploads() { UP_GEN.incrementAndGet(); }
     private static final String UP_CH = "upload";
     private static final int UP_NOTI = 7301;
 
@@ -273,6 +277,10 @@ public class MainActivity extends Activity {
         // 화면(index.html)은 폰에 보관해 둔 것으로 바로 띄우고 새 버전은 뒤에서 받는다 (cachedPage).
         // 글꼴·그림 같은 나머지 파일은 보통 캐시를 쓴다
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // 화면 전체가 두 손가락으로 커지지 않게 한다. 확대는 화면(웹)이 직접 하는 가이드 그림·사진 크게 보기에서만
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -997,13 +1005,43 @@ public class MainActivity extends Activity {
             return;
         }
         wifiWaitDone(ridW);
+        stoppedDrop(ridW);
+        final int gen = UP_GEN.get(); final String ridQ = ridW, nameQ = nameW;
         upWait.incrementAndGet();
         UploadService.start(getApplicationContext(), nameW);
         upq.execute(() -> {
             upWait.decrementAndGet();
-            try { driveUpload(token, job); }
+            try { if (gen != UP_GEN.get()) driveStopped(ridQ, nameQ); else { upGenRun = gen; driveUpload(token, job); } }
             finally { if (upWait.get() == 0) UploadService.stop(getApplicationContext()); }
         });
+    }
+
+    /** 사용자가 멈춘 업로드: 화면에 알리고, 앱이 꺼져 있어도 다음에 열 때 자동으로 이어 올리지 않게 적어 둔다 */
+    private void driveStopped(String rid, String name) {
+        try {
+            if (rid != null && !rid.isEmpty()) {
+                java.util.HashSet<String> s = new java.util.HashSet<>(appPrefs().getStringSet("upStopped", new java.util.HashSet<String>()));
+                s.add(rid);
+                appPrefs().edit().putStringSet("upStopped", s).apply();
+            }
+        } catch (Exception ignored) {}
+        if (upWait.get() == 0) { // 마지막 것까지 멈췄으면 알림도 치운다(직접 멈춘 것이라 남길 알림이 없다)
+            UploadService.dropNoti = true;
+            try { android.app.NotificationManager nm = upNm(); if (nm != null) nm.cancel(UP_NOTI); } catch (Exception ignored) {}
+        }
+        JSONObject o = new JSONObject();
+        try { o.put("stopped", true); o.put("rid", rid == null ? "" : rid); o.put("name", name == null ? "" : name); o.put("queue", upWait.get()); } catch (Exception ignored) {}
+        driveCb(false, o);
+    }
+    /** 다시 저장을 누른 기록은 "멈춘 기록" 목록에서 뺀다 */
+    private void stoppedDrop(String rid) {
+        try {
+            java.util.Set<String> cur = appPrefs().getStringSet("upStopped", null);
+            if (cur == null || rid == null || !cur.contains(rid)) return;
+            java.util.HashSet<String> s = new java.util.HashSet<>(cur);
+            s.remove(rid);
+            appPrefs().edit().putStringSet("upStopped", s).apply();
+        } catch (Exception ignored) {}
     }
 
     /** 사진 한 장이 드라이브에 올라갔다(또는 이미 있었다): 화면 썸네일에 표시 */
@@ -1027,6 +1065,7 @@ public class MainActivity extends Activity {
             android.app.Notification.Builder b = new android.app.Notification.Builder(this, UP_CH).setSmallIcon(R.drawable.ic_stat)
                     .setContentTitle(title).setContentText(text).setContentIntent(pi).setOnlyAlertOnce(true).setOngoing(ongoing).setAutoCancel(!ongoing);
             if (max > 0) b.setProgress(max, prog, false); else if (ongoing) b.setProgress(0, 0, true);
+            if (ongoing) b.addAction(new android.app.Notification.Action.Builder((android.graphics.drawable.Icon) null, "멈추기", UploadStopReceiver.pending(this)).build());
             nm.notify(UP_NOTI, b.build());
         } catch (Exception ignored) {}
     }
@@ -1518,6 +1557,7 @@ public class MainActivity extends Activity {
 
     /** 기록 하나를 드라이브와 맞춘다: 폴더(이름·위치), 후기 소스 MD, 사진(새로 올리기·이름 맞추기·빠진 건 휴지통), 가이드 */
     private void driveUpload(String token, String jobJson) {
+        final int gen0 = upGenRun; // 이 업로드가 시작할 때의 번호. 달라지면 사용자가 멈춘 것
         String rid = "", name = "";
         try {
             JSONObject job = new JSONObject(jobJson);
@@ -1571,6 +1611,7 @@ public class MainActivity extends Activity {
             final java.util.LinkedHashMap<String, String> list = driveFiles(token, folder);
             // 2) 후기 소스 MD (이름이 바뀌었으면 예전 MD는 휴지통)
             String mdName = job.optString("mdName", "후기 소스.md").replaceAll("[\\\\/:*?\"<>|]", "_");
+            if (gen0 != UP_GEN.get()) throw new Exception("stopped");
             driveProg("save", false, "md", 0, pn, 0, allB, true);
             String mdId = list.get(mdName);
             if (mdId != null) driveCall(token, "PATCH", "https://www.googleapis.com/upload/drive/v3/files/" + mdId + "?uploadType=media", "text/markdown; charset=UTF-8", md);
@@ -1578,6 +1619,7 @@ public class MainActivity extends Activity {
             if (mirror) for (java.util.Map.Entry<String, String> e : list.entrySet())
                 if (e.getKey().toLowerCase(java.util.Locale.ROOT).endsWith(".md") && !e.getKey().equals(mdName)) { try { driveTrash(token, e.getValue()); } catch (Exception ignored) {} }
             // 3) 캠페인 가이드
+            if (gen0 != UP_GEN.get()) throw new Exception("stopped");
             String gText = job.optString("guideText", "").trim();
             File[] gFiles = guideFilesOf(job.optString("guideKey", job.optString("key", "")));
             boolean guideFail = false;
@@ -1616,6 +1658,7 @@ public class MainActivity extends Activity {
             final java.util.concurrent.atomic.AtomicInteger fin = new java.util.concurrent.atomic.AtomicInteger(0), added = new java.util.concurrent.atomic.AtomicInteger(0);
             final long[] part = new long[pn];
             final Exception[] err = {null};
+            if (gen0 != UP_GEN.get()) throw new Exception("stopped");
             ExecutorService px = Executors.newFixedThreadPool(3);
             java.util.List<java.util.concurrent.Future<?>> fs = new ArrayList<>();
             for (int k = 0; k < pn; k++) {
@@ -1626,6 +1669,7 @@ public class MainActivity extends Activity {
                 final String kid = known != null ? known.optString(f.getName(), "") : "";
                 fs.add(px.submit(() -> {
                     if (err[0] != null) return;
+                    if (gen0 != UP_GEN.get()) { err[0] = new Exception("stopped"); return; }
                     try {
                         String id = null;
                         if (!kid.isEmpty() && byId.containsKey(kid)) { id = kid; if (!want.equals(byId.get(kid))) driveRename(token, kid, want); }
@@ -1638,7 +1682,7 @@ public class MainActivity extends Activity {
                             String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
                             final long len = Math.max(1, f.length());
                             id = driveUploadFile(token, folderF, orig, mime == null ? "video/mp4" : mime, f, n -> {
-                                long v = n * unit / len; long d; synchronized (part) { d = v - part[idx]; part[idx] = v; }
+                                if (gen0 != UP_GEN.get()) throw new RuntimeException("stopped"); long v = n * unit / len; long d; synchronized (part) { d = v - part[idx]; part[idx] = v; }
                                 driveProg("save", false, "photo", fin.get() + 1, pn, doneU.addAndGet(d), allB, false);
                             });
                             added.incrementAndGet();
@@ -1652,7 +1696,7 @@ public class MainActivity extends Activity {
                             String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
                             final long len = Math.max(1, data.length);
                             id = driveCreate(token, folderF, up, mime == null ? "image/jpeg" : mime, data, n -> {
-                                long v = n * unit / len; long d; synchronized (part) { d = v - part[idx]; part[idx] = v; }
+                                if (gen0 != UP_GEN.get()) throw new RuntimeException("stopped"); long v = n * unit / len; long d; synchronized (part) { d = v - part[idx]; part[idx] = v; }
                                 driveProg("save", false, "photo", fin.get() + 1, pn, doneU.addAndGet(d), allB, false);
                             });
                             added.incrementAndGet();
@@ -1694,6 +1738,7 @@ public class MainActivity extends Activity {
             if (upWait.get() == 0) upNoti("드라이브에 저장했어요", nmShow + (added.get() > 0 ? " · 사진 " + added.get() + "장" : ""), 0, 0, false);
             driveCb(true, o);
         } catch (Throwable e) {
+            if (gen0 != UP_GEN.get()) { driveStopped(rid, name); return; }
             String m = String.valueOf(e.getMessage());
             if (m.contains("HTTP 401")) appPrefs().edit().putBoolean("drive", false).apply();
             String msg = m.contains("HTTP 401") ? "구글 연결이 끊겼어요. 다시 연결해 주세요" : m.contains("공유 폴더") ? m : (m.contains("HTTP 404") && jobJson.contains("\"base\"")) ? "공유 폴더를 찾을 수 없어요. 웹 설정에서 폴더를 다시 골라 주세요" : "드라이브에 저장하지 못했어요";
@@ -2103,6 +2148,25 @@ public class MainActivity extends Activity {
             if (!trusted) return;
             appPrefs().edit().putBoolean("wifiOnly", on).apply();
             if (!on) wifiWaitClear();
+        }
+
+        /** 올리는 중인 드라이브 저장을 멈춘다. 줄 서 있던 기록도 같이 멈춘다 (0.9.28~) */
+        @JavascriptInterface
+        public void driveStop() {
+            if (!trusted) return;
+            stopUploads();
+        }
+
+        /** 멈춘 기록 id 목록(JSON 배열)을 주고 비운다. 앱이 꺼진 사이 알림에서 멈춘 것을 화면이 알 수 있게 (0.9.28~) */
+        @JavascriptInterface
+        public String takeStopped() {
+            if (!trusted) return "[]";
+            try {
+                java.util.Set<String> s = appPrefs().getStringSet("upStopped", null);
+                if (s == null || s.isEmpty()) return "[]";
+                appPrefs().edit().remove("upStopped").apply();
+                return new JSONArray(s).toString();
+            } catch (Exception e) { return "[]"; }
         }
 
         /** 지금 드라이브에 올려도 되는 연결인지 (0.9.26~) */

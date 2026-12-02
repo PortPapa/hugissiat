@@ -112,6 +112,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- 업로드 알림의 "멈추기" 버튼 -->
+        <receiver
+            android:name=".UploadStopReceiver"
+            android:exported="false" />
+
         <!-- 보내기: 캐시의 MD·사진을 다른 앱에 읽기 권한으로 넘긴다 -->
         <provider
             android:name="androidx.core.content.FileProvider"

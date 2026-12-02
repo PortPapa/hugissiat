@@ -20,9 +20,12 @@ import android.os.IBinder;
 public class UploadService extends Service {
     static final String CH = "upload";
     static final int NOTI = 7301;
+    /** 사용자가 멈췄을 때는 마지막 알림을 남기지 않는다 (MainActivity.driveStopped 가 켠다) */
+    static volatile boolean dropNoti = false;
 
     static void start(Context c, String text) {
         try {
+            dropNoti = false;
             Intent i = new Intent(c, UploadService.class).putExtra("t", text);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         } catch (Exception ignored) { } // 앱이 뒤에 있을 땐 시작이 막힐 수 있다: 그땐 그냥 대기열만 돈다
@@ -43,7 +46,9 @@ public class UploadService extends Service {
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n = new Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_stat)
                     .setContentTitle("드라이브에 올리는 중").setContentText(t == null || t.isEmpty() ? "기록" : t)
-                    .setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).setProgress(0, 0, true).build();
+                    .setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).setProgress(0, 0, true)
+                    .addAction(new Notification.Action.Builder((android.graphics.drawable.Icon) null, "멈추기", UploadStopReceiver.pending(this)).build())
+                    .build();
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTI, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
             else startForeground(NOTI, n);
         } catch (Exception e) {
@@ -60,7 +65,8 @@ public class UploadService extends Service {
     @Override
     public void onDestroy() {
         // 마지막 '저장했어요/실패' 알림이 같은 번호라서, 서비스가 끝나도 알림은 남겨 둔다
-        try { stopForeground(Service.STOP_FOREGROUND_DETACH); } catch (Exception ignored) { }
+        try { stopForeground(dropNoti ? Service.STOP_FOREGROUND_REMOVE : Service.STOP_FOREGROUND_DETACH); } catch (Exception ignored) { }
+        dropNoti = false;
         super.onDestroy();
     }
 

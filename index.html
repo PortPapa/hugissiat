@@ -440,6 +440,10 @@ body[data-tab=memo] #viewMemo,body[data-tab=plans] #viewPlans,body[data-tab=todo
 .dp-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:9px 0 7px}.dp-bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:3px;transition:width .3s}
 #dprog.wait .dp-bar i{width:30%!important;animation:dpw 1.1s ease-in-out infinite}@keyframes dpw{0%{transform:translateX(-110%)}100%{transform:translateX(350%)}}
 .dp-s{font-size:13px;color:var(--sub)}.dp-s:empty{display:none}
+/* 올리는 중 멈추기(앱 0.9.28~): 저장을 올리는 동안, 카드를 펴 둔 상태에서만 보인다 */
+.dp-f{display:flex;align-items:center;gap:10px}.dp-f .dp-s{flex:1;min-width:0}
+.dp-x{display:none;flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;font:inherit;font-size:13px;font-weight:700;padding:6px 13px}
+#dprog.can-stop:not(.min) .dp-x{display:block}.dp-x:disabled{color:var(--sub)}
 #dprog{cursor:pointer}#dprog.min{left:auto;right:12px;max-width:none;width:auto;padding:8px 12px;border-radius:999px}#dprog.min .dp-s,#dprog.min .dp-bar{display:none}#dprog.min .dp-h b{font-size:13px}#dprog.bad b{color:var(--red)}#dprog.bad .dp-bar{display:none}
 /* 다 끝나면 100% 자리에 체크가 그려진다 */
 .dp-ck{display:none;flex:none;width:22px;height:22px}.dp-ck circle{fill:var(--acc);transform-origin:11px 11px;transform:scale(0)}.dp-ck path{fill:none;stroke:var(--on-acc);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:14;stroke-dashoffset:14}
@@ -1954,11 +1958,14 @@ window.chdNetOk=()=>{UP_RESUME_T=0;resumeUploads()};
 function resumeUploads(){try{
   if(!bgUp()||!driveLinked()||Date.now()-UP_RESUME_T<60e3||!wifiOk())return;UP_RESUME_T=Date.now();
   const jobs=upJobs();let n=0;
+    try{if(ChdNative.takeStopped)JSON.parse(ChdNative.takeStopped()||'[]').forEach(r=>{delete jobs[String(r)]})}catch(e){}
   Object.entries(jobs).forEach(([rid,j])=>{if(UPQ[rid]||!j||!j.job)return;if(Date.now()-(j.t||0)>7*864e5){delete jobs[rid];return}
     let jo=null;try{jo=JSON.parse(j.job)}catch(e){}UPQ[rid]={name:j.name||'',p:0,t:Date.now(),job:jo};UP_LAST=rid;n++;ChdNative.driveSave(j.job)});
   setUpJobs(jobs);if(n)toast('끊겼던 드라이브 저장 '+n+'건을 이어서 해요');
 }catch(e){}}
 const bgUp=()=>{try{return verGte(ChdNative.version&&ChdNative.version(),'0.9.17')}catch(e){return false}};
+/* 올리는 중에 멈추기(앱 0.9.28~). 옛 앱에는 멈출 길이 없어서 버튼을 보이지 않는다 */
+const stopOk=()=>{try{return IS_APP&&!!ChdNative.driveStop&&verGte(ChdNative.version&&ChdNative.version(),'0.9.28')}catch(e){return false}};
 const curRid=()=>PLACE?String(PLACE.id):'';
 /* ---------- 드라이브 동기화: 기록마다 폴더·사진 파일을 기억해 두고, 바뀐 것만 맞춘다 ---------- */
 const hashStr=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36)};
@@ -2048,6 +2055,12 @@ window.chdDrive=s=>{
   if(o.op==='wait'){const rid=String(o.rid||'');if(rid)delete UPQ[rid];const b=$('#btnDrive');if(b&&(!rid||rid===curRid())){b.disabled=false;b.classList.remove('busy');b.style.removeProperty('--p');driveLbl('와이파이 기다리는 중')}
     if(DP.on&&DP.op==='save')dpEnd(true,'와이파이에 연결되면 올려요',true);else if(Date.now()-(window.__wifiT||0)>4000)toast((o.name?o.name+' · ':'')+'와이파이에 연결되면 올려요');window.__wifiT=Date.now();refreshCard(rid);return}
   if(o.op==='trash'){toast(o.ok?'드라이브 폴더를 휴지통으로 옮겼어요 (30일 안에 되살릴 수 있어요)':'드라이브 폴더를 지우지 못했어요');return}
+  /* 사용자가 멈춘 업로드(앱 0.9.28~): 자동으로 이어 올리지 않게 못 끝낸 목록에서 빼고, 버튼을 저장 전 모습으로 돌린다 */
+  if(o.stopped){const sr=String(o.rid||'');if(sr){delete UPQ[sr];const js=upJobs();if(js[sr]){delete js[sr];setUpJobs(js)}}
+    try{if(ChdNative.takeStopped)ChdNative.takeStopped()}catch(e){}
+    const sb=$('#btnDrive');if(sb&&(!sr||sr===curRid())){sb.disabled=false;sb.classList.remove('busy');sb.style.removeProperty('--p');driveLbl(S&&S.drive?'드라이브에 다시 저장':'드라이브에 저장')}
+    if(!(o.queue>0)&&!Object.keys(UPQ).length){if(DP.on&&DP.op==='save')dpStop('올리기를 멈췄어요');else toast('올리기를 멈췄어요')}
+    if(TAB==='me')renderMe();refreshCard(sr);return}
   const rid=o.rid!=null?String(o.rid):'',mine=!rid||rid===curRid();
   const q=rid?UPQ[rid]:null;
   if(rid)delete UPQ[rid];else if(!o.ok&&UP_LAST){delete UPQ[UP_LAST];UP_LAST=''} // 연결 취소 등 대기열에 들어가기 전 실패
@@ -2142,9 +2155,10 @@ function mergeWebInbox(o){
 /* ---------- 드라이브 진행률: 단계 · 퍼센트 · 남은 시간 ---------- */
 const DP={on:false,op:'',t0:0,d0:0,h:0};
 function dpShow(op,name){
-  let c=$('#dprog');if(!c){c=el('div','');c.id='dprog';c.setAttribute('role','status');c.innerHTML='<div class="dp-h"><b></b><span class="dp-p"></span><svg class="dp-ck" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11"/><path d="M6.4 11.5l3.1 3.1 6.2-6.6"/></svg></div><div class="dp-bar"><i></i></div><div class="dp-s"></div>';document.body.append(c)}
+  let c=$('#dprog');if(!c){c=el('div','');c.id='dprog';c.setAttribute('role','status');c.innerHTML='<div class="dp-h"><b></b><span class="dp-p"></span><svg class="dp-ck" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11"/><path d="M6.4 11.5l3.1 3.1 6.2-6.6"/></svg></div><div class="dp-bar"><i></i></div><div class="dp-f"><div class="dp-s"></div><button type="button" class="dp-x">멈추기</button></div>';document.body.append(c)}
   clearTimeout(DP.h);Object.assign(DP,{on:true,op,t0:0,d0:0,name:name||''});
-  c.className='show wait'+(DP.min?' min':'');c.querySelector('b').textContent=({save:'드라이브에 올리는 중',backup:'백업하는 중',restore:'백업 받아오는 중'}[op]||'저장 중')+(name?' · '+name:'');
+  c.className='show wait'+(DP.min?' min':'')+(op==='save'&&stopOk()?' can-stop':'');
+  {const sx=c.querySelector('.dp-x');if(sx){sx.disabled=false;sx.textContent='멈추기';sx.onclick=e=>{e.stopPropagation();if(sx.disabled)return;sx.disabled=true;sx.textContent='멈추는 중…';try{ChdNative.driveStop()}catch(x){}}}}c.querySelector('b').textContent=({save:'드라이브에 올리는 중',backup:'백업하는 중',restore:'백업 받아오는 중'}[op]||'저장 중')+(name?' · '+name:'');
   c.onclick=()=>{if(DP.op==='save'&&DP.on){DP.min=!DP.min;c.classList.toggle('min',DP.min)}};
   c.querySelector('.dp-p').textContent='';c.querySelector('.dp-bar i').style.width='0%';c.querySelector('.dp-s').textContent='준비하는 중…';
 }
@@ -2163,9 +2177,11 @@ window.chdProgress=str=>{let o={};try{o=JSON.parse(str)}catch(e){return}
   const b=$('#btnDrive');if(b&&o.op==='save'&&!prep&&(!o.rid||String(o.rid)===curRid())){b.classList.add('busy');b.style.setProperty('--p',pc+'%');driveLbl('저장하는 중 '+pc+'%')}
 };
 /* 잘 끝나면 100% 자리에 체크를 그린다. plain=끝난 게 아니라 미뤄 둔 안내(와이파이 대기)라서 체크를 그리지 않는다 */
-function dpEnd(ok,msg,plain){const c=$('#dprog');DP.on=false;if(!c)return;c.classList.remove('wait');c.classList.toggle('bad',!ok);c.classList.toggle('ok',!!ok&&!plain);
+function dpEnd(ok,msg,plain){const c=$('#dprog');DP.on=false;if(!c)return;c.classList.remove('wait','can-stop');c.classList.toggle('bad',!ok);c.classList.toggle('ok',!!ok&&!plain);
   if(ok)c.querySelector('.dp-bar i').style.width='100%';c.querySelector('.dp-p').textContent=ok?'100%':'';c.querySelector('b').textContent=msg;c.querySelector('.dp-s').textContent='';
   clearTimeout(DP.h);DP.h=setTimeout(()=>c.classList.remove('show'),ok?2400:4000)}
+/* 사용자가 멈췄을 때: 체크도 빨간색도 없이 안내만 잠깐 보여 준다 */
+function dpStop(msg){const c=$('#dprog');DP.on=false;if(!c)return;c.classList.remove('wait','bad','ok','can-stop');c.querySelector('.dp-p').textContent='';c.querySelector('b').textContent=msg;c.querySelector('.dp-s').textContent='';clearTimeout(DP.h);DP.h=setTimeout(()=>c.classList.remove('show'),2400)}
 function svgIcon(){const s=document.createElement('span');s.style.display='inline-flex';s.innerHTML="<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M6.173 21a2.03 2.03 0 0 1-1.652-.954l-2.369-4.103c-.229-.464-.312-.949-.176-1.459l.176-.426L7.985 3.955A2.04 2.04 0 0 1 9.638 3h4.724c.3.016.484.044.765.169c.38.17.664.44.888.786l5.833 10.103a2.03 2.03 0 0 1 0 1.885l-2.369 4.103a2.04 2.04 0 0 1-.888.786c-.281.125-.465.153-.765.168Zm2.94-5l-1.732 3l10.389-.005L19.506 16Zm-5.187-1l1.723 3l5.196-9l-1.732-3Zm6.342-1h3.464L12 11Zm.577-9l5.197 9h3.464l-5.2-8.994Z\"/></svg>";return s}
 function clearPhotos(){PHOTOS=[];if(IS_APP&&ChdNative.clearPhotos)ChdNative.clearPhotos()}
 let PHOTO_SHEET=false;
