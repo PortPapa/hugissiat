@@ -435,7 +435,7 @@ body[data-tab=memo] #viewMemo,body[data-tab=plans] #viewPlans,body[data-tab=todo
 .e-warn{color:var(--red);font-size:13px;font-weight:600;margin-top:6px}.e-warn:empty{display:none}
 .hello-go{max-width:220px;margin:16px auto 0}
 #dprog{position:fixed;left:16px;right:16px;top:calc(72px + env(safe-area-inset-top));max-width:520px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:12px 14px 11px;z-index:70;transform:translateY(-12px);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
-#dprog.show{opacity:1;transform:none}
+#dprog.show{opacity:1;transform:none;pointer-events:auto} /* 보이는 동안에는 카드가 눌림을 받는다(아래로 새지 않게, 눌러서 접기) */
 .dp-h{display:flex;justify-content:space-between;align-items:center;font-size:15px;gap:10px}.dp-p{color:var(--acc-ink);font-weight:700;font-variant-numeric:tabular-nums}
 .dp-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:9px 0 7px}.dp-bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:3px;transition:width .3s}
 #dprog.wait .dp-bar i{width:30%!important;animation:dpw 1.1s ease-in-out infinite}@keyframes dpw{0%{transform:translateX(-110%)}100%{transform:translateX(350%)}}
