@@ -716,11 +716,9 @@ button.acc{margin-bottom:0;overflow:visible}
 .e-skw button:first-child::after{inset:-9px -6px 0 -14px}
 .e-skw .e-skall::after{inset:0 -6px -8px -14px}
 
-/* ---------- 홈 맨 위: 가장 급한 일 + 단계별 숫자 ---------- */
-.td-top{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:20px;padding:16px;box-shadow:var(--sh);margin:0 0 10px}
-.td-top .tx{flex:1;min-width:0}.td-top small{display:block;font-size:12px;font-weight:700;color:var(--sub);margin-bottom:2px}.td-top b{display:block;font-size:18px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.td-top .s{font-size:13px;color:var(--sub)}
-.td-top.bad{background:var(--red-soft)}.td-top.bad small{color:var(--red)}.td-top.warn{background:var(--warn-soft)}.td-top.warn small{color:var(--warn)}
-.td-top .td-go{padding:11px 16px;font-size:14px}.td-top.bad .td-go.acc{background:var(--red);border-color:var(--red);color:#fff}
+/* ---------- 홈 맨 위: 단계별 숫자. 마감이 코앞(빨강 기준)인 일은 따로 올리지 않고, 제자리 줄의 색을 바꿔 알린다 ---------- */
+.td-row.hot{background:var(--red-soft)}.td-row.hot:active{background:#f9dcd8}
+.td-row.hot .td-go{background:var(--red);border-color:var(--red);color:#fff}
 .td-steps{display:flex;align-items:center;gap:5px;margin:6px 0 10px}.td-steps i{color:#c9c2b3;font-style:normal;font-size:13px;flex:none}
 .td-steps button{flex:1;min-width:0;border:1.5px solid transparent;border-radius:16px;background:var(--card);box-shadow:var(--sh);padding:8px 2px 7px;font:inherit;color:var(--ink);display:flex;flex-direction:column;align-items:center;transition:transform .12s ease}
 .td-steps button:active{transform:scale(.96)}.td-steps button b{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}.td-steps button span{font-size:12px;color:var(--sub);white-space:nowrap}
@@ -3341,8 +3339,9 @@ function visitKey(x){
   return Infinity}
 const sortVisit=(a,b)=>(visitKey(a)-visitKey(b))||(ddayNum(a.due)-ddayNum(b.due));
 function updTodoDot(){const d=document.getElementById('todoDot');if(!d)return;const n=todoItems().filter(x=>x.kind!=='end'&&x.due&&ddayNum(x.due)<=dueRed()).length;d.classList.toggle('on',n>0)}
-function todoRow(x,full){
-  const row=el('div','li td-row');row.append(thumbEl(x.place,'th'));const tx=el('div','tx');const nm=nameEl(x.name);
+function todoRow(x){
+  const hot=!!(x.due&&x.kind!=='end'&&dueLv(ddayNum(x.due))==='bad');
+  const row=el('div','li td-row'+(hot?' hot':''));row.append(thumbEl(x.place,'th'));const tx=el('div','tx');const nm=nameEl(x.name);
   {const vt=visitTag(x.plan?x.plan.id:x.rec.id,x.place,x.plan?null:visDay(x.rec));if(vt)nm.append(vt)}
   /* 마감은 버튼 아래에 둔다. 이름 줄을 비워서 긴 이름이 덜 잘리게 */
   let dueEl=null;if(x.due&&x.kind!=='end'){const lv=dueLv(ddayNum(x.due));dueEl=el('span','td-due'+(lv==='bad'?' hot':lv==='warn'?' soon':''),dday(x.due))}
@@ -3352,10 +3351,9 @@ function todoRow(x,full){
   if(x.kind==='visit'){const d=new Date(x.when);if(isToday(d.getFullYear(),d.getMonth()+1,d.getDate()))sub.append(el('b','wd','오늘 '+(pr?'도착 예정':'방문')));else sub.append((d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+') '+(pr?'도착 예정':'방문'));if(lateVisit(x.plan))sub.append(el('span','due hot','마감 후 방문'))}
   else if(x.kind==='date')sub.append(pr?'배송 기다리는 중':'방문 날짜를 정해주세요');
   else{let tdy=false;const vd=x.rec&&x.rec.visitDate?(()=>{const [y,m,d]=x.rec.visitDate.split('-').map(Number);tdy=x.kind!=='end'&&isToday(y,m,d);return (tdy?'오늘':m+'/'+d+'('+WD[new Date(y,m-1,d).getDay()]+')')+' '+(pr?'받음':'방문')})():'';
-    /* 목록에서는 방문일만(단계는 위 제목과 버튼이 말해 준다). 맨 위 카드에서는 단계까지 */
-    const stg=x.kind==='write'?'쓰는 중':x.kind==='post'?'올리면 끝':'발행 완료';
-    if(vd&&tdy){sub.append(el('b','wd',vd));if(full)sub.append(' · '+stg)}
-    else sub.append(vd?(full?vd+' · '+stg:vd):(x.kind==='write'?'기록 쓰는 중':x.kind==='post'?'블로그에 올리면 끝':'블로그 발행 완료'))}
+    /* 목록에서는 방문일만(단계는 위 제목과 버튼이 말해 준다) */
+    if(vd&&tdy)sub.append(el('b','wd',vd));
+    else sub.append(vd||(x.kind==='write'?'기록 쓰는 중':x.kind==='post'?'블로그에 올리면 끝':'블로그 발행 완료'))}
   {const pf=(x.plan&&x.plan.platform)||(x.rec&&x.rec.platform);if(pf)sub.append(pBadge(pf))}
   tx.append(nm,sub);row.append(tx);
   const lab=(x.place&&x.place.product?{visit:'받았어요',date:'받았어요',write:'이어 쓰기',post:'올렸어요',end:''}:{visit:'다녀왔어요',date:'날짜 정하기',write:'이어 쓰기',post:'올렸어요',end:''})[x.kind];
@@ -3371,20 +3369,8 @@ let TODO_END=false,TODO_F='';
 function renderTodo(){
   const v=$('#viewTodo');v.innerHTML='';const all=todoItems();
   if(!getRecords().length&&!getPlans().length){const h=el('div','hello');h.innerHTML=sproutSvg(1);h.append(el('b','','첫 씨앗을 심어볼까요?'),el('div','','네이버 지도에서 가게를 공유하거나\n링크로 캠페인을 추가해 주세요'));h.lastChild.style.whiteSpace='pre-line';{const go=el('button','e-btn primary hello-go','캠페인 추가');go.type='button';go.onclick=()=>addFromLink();h.append(go)}v.append(h);return}
-  const sortDue=(a,b)=>ddayNum(a.due)-ddayNum(b.due)||String(a.when||'').localeCompare(String(b.when||''));
   const act=all.filter(x=>x.kind!=='end'),hp=all.some(x=>x.place&&x.place.product);
-  /* 가장 급한 일 하나: 빨강(비상) 기준에 들어온 일이 있을 때만, 단계 숫자 아래에 보인다 */
-  let topX=null,topC=null;
-  {const withDue=act.filter(x=>x.due).sort(sortDue);
-    const top=(withDue[0]&&ddayNum(withDue[0].due)<=dueRed())?withDue[0]:null;
-    if(top){topX=top;const n=ddayNum(top.due);
-      const more=withDue.filter(x=>x!==top&&ddayNum(x.due)<=dueRed()).length;
-      const lab=n<0?'마감 지남 · 지금 바로':n===0?'비상 · 오늘 마감':n===1?'비상 · 내일 마감':'비상 · '+dday(top.due);
-      const r=todoRow(top,true),c=el('div','td-top bad'),tx=el('div','tx');
-      const nm=el('b','',top.name);const sub=r.querySelector('.sub');
-      tx.append(el('small','',lab+(more?' · 외 '+more+'건':'')),nm);if(sub){sub.className='s';tx.append(sub)}
-      c.append(tx);const go=r.querySelector('.td-go');if(go){go.classList.add('acc');c.append(go)}
-      c.onclick=r.onclick;topC=c}}
+  /* 마감이 코앞인 일을 맨 위에 따로 올리지 않는다(같은 일이 두 군데 모양으로 보여 헷갈렸다). 제자리 줄이 빨갛게 바뀐다: todoRow의 hot */
   /* 단계별 숫자: 누르면 그 단계만 보고, 다시 누르면 전부 */
   {const steps=[['date',hp?'날짜·배송':'날짜 정하기'],['visit',hp?'방문·받기':'방문하기'],['write','기록 쓰기'],['post','블로그 올리기']];
     if(TODO_F&&!act.some(x=>x.kind===TODO_F))TODO_F='';
@@ -3395,8 +3381,7 @@ function renderTodo(){
       b.onclick=()=>{TODO_F=TODO_F===k?'':k;renderTodo()};
       if(i)bar.append(el('i','','›'));bar.append(b)});
     if(act.length)v.append(bar)}
-  if(topC)v.append(topC);
-  const sec=(t,kind)=>{if(TODO_F&&TODO_F!==kind)return;const xs=all.filter(x=>x.kind===kind&&x!==topX).sort(sortVisit);if(!xs.length)return;v.append(el('div','sub-h',t+' '+xs.length));xs.forEach(x=>v.append(todoRow(x)))};
+  const sec=(t,kind)=>{if(TODO_F&&TODO_F!==kind)return;const xs=all.filter(x=>x.kind===kind).sort(sortVisit);if(!xs.length)return;v.append(el('div','sub-h',t+' '+xs.length));xs.forEach(x=>v.append(todoRow(x)))};
   sec('블로그 올리기','post');sec('기록 쓰기','write');sec(hp?'방문하기 · 받기':'방문하기','visit');sec(hp?'날짜 정하기 · 배송 대기':'날짜 정하기','date');
   if(TODO_F){const a=el('button','td-all','전체 보기');a.type='button';a.onclick=()=>{TODO_F='';renderTodo()};v.append(a)}
   const ends=TODO_F?[]:all.filter(x=>x.kind==='end');
@@ -3590,7 +3575,7 @@ function remindSheet(){openAct(b=>{
 })}
 const ddLab=n=>n===0?'당일':'D-'+n+'부터';
 function dueColorSheet(){openAct(b=>{
-  b.append(...hInfo('마감 색','동그라미를 끌어서 빨강과 노랑이 언제부터 보일지 정해요. 홈 맨 위 카드, 목록 뱃지, 홈 탭 빨간 점이 같은 기준을 따라요.'));
+  b.append(...hInfo('마감 색','동그라미를 끌어서 빨강과 노랑이 언제부터 보일지 정해요. 홈 목록의 줄 색과 마감 글자, 홈 탭 빨간 점이 같은 기준을 따라요.'));
   const MAX=7;let r=dueRed(),y=dueYel();
   const w=el('div','dc');const bar=el('div','dc-bar');const tr=el('div','dc-tr');const zr=el('i','dc-zr'),zy=el('i','dc-zy');tr.append(zr,zy);
   const kr=el('button','dc-k');kr.type='button';kr.setAttribute('aria-label','빨강 시작');const ky=el('button','dc-k');ky.type='button';ky.setAttribute('aria-label','노랑 시작');
