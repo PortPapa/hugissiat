@@ -2409,7 +2409,7 @@ function pBadge(name){const b=el('span','pf'),d=el('i');d.style.background=pColo
 function platformEditor(onDone,init){openAct(b=>{
   const st={name:(init&&init.name)||'',color:(init&&init.color)||PCOLORS[getPlatforms().length%PCOLORS.length]};
   b.append(el('h3','',init?'플랫폼 수정':'플랫폼 추가'));
-  const inp=document.createElement('input');inp.type='text';inp.placeholder='예: 레뷰, 강남맛집';inp.value=st.name;inp.oninput=()=>st.name=inp.value;
+  const inp=document.createElement('input');inp.type='text';inp.placeholder='예: 씨앗리뷰';inp.value=st.name;inp.oninput=()=>st.name=inp.value;
   const sw=el('div','swatches');
   PCOLORS.forEach(c=>{const x=el('button','sw'+(st.color===c?' on':''));x.type='button';x.style.background=c;x.onclick=()=>{st.color=c;sw.querySelectorAll('.sw').forEach(y=>y.classList.toggle('on',y===x))};sw.append(x)});
   const save=el('button','e-btn primary','저장');save.type='button';
@@ -4282,7 +4282,7 @@ function promptSheet(){openAct(b=>{
   const tags=el('div','chips pt-tags');['{날짜}','{이름}','{다녀온}','{블로그}'].forEach(t=>{const c=el('button','chip',t);c.type='button';c.onclick=()=>{const a=ta.selectionStart??ta.value.length,e=ta.selectionEnd??a;ta.value=ta.value.slice(0,a)+t+ta.value.slice(e);ta.focus();ta.selectionStart=ta.selectionEnd=a+t.length;ta.oninput()};tags.append(c)});
   const pv=el('div','pt-pv'),warn=el('div','e-tip pt-warn');
   const sample=getRecords().filter(r=>!String(r.id).startsWith('_')&&(r.sent||r.done)).sort((x,y)=>(y.updated||0)-(x.updated||0))[0];
-  const sv=(sample&&promptVars(sample.id))||{nm:'루미 네일',d:'11월 10일',went:'다녀온',bl:''};
+  const sv=(sample&&promptVars(sample.id))||{nm:'꽃잎 네일',d:'11월 10일',went:'다녀온',bl:''};
   ta.oninput=()=>{const v=ta.value.trim();setSettings({promptTpl:v&&v!==PROMPT_DEF?v:''});pv.textContent='“'+fillPrompt(v||PROMPT_DEF,sv)+'”';warn.textContent=/후기씨앗/.test(v||PROMPT_DEF)?'':'"후기씨앗"이 빠지면 스킬이 안 움직일 수 있어요'};
   ta.oninput();
   const rs=el('button','more-link','기본 문구로 되돌리기');rs.type='button';rs.onclick=()=>{ta.value=PROMPT_DEF;ta.oninput();toast('기본 문구로 되돌렸어요')};
