@@ -2711,6 +2711,12 @@ function applyPlace(d){
   setMode('easy');syncWidget();
   if(PENDING_ATTACH||(isNewRec&&getQM('_inbox').length)){const P0=PLACE;setTimeout(()=>attachPrompt(P0),700)}
 }
+/* 한 번 쓴 링크: 가게(제품) 창까지 연 링크를 적어 둔다(최근 30개). 클립보드에 그대로 남아 있어도 + 버튼이나 자동 읽기로 또 열지 않는다. 공유로 보내거나 직접 붙여 넣으면 언제나 연다 */
+const linkIn=t=>{t=String(t||'');const m=t.match(PROD_RE)||t.match(/https?:\/\/naver\.me\/[\w-]+/)||t.match(/https?:\/\/[^\s]+/);return m?m[0]:''};
+const usedLinks=()=>{try{return (localStorage.getItem('chd-link-used')||'').split('\n').filter(Boolean)}catch(e){return []}};
+const linkUsed=t=>{const u=linkIn(t);return !!u&&usedLinks().includes(u)};
+function useLink(t){const u=linkIn(t);if(!u)return;try{localStorage.setItem('chd-link-used',[u,...usedLinks().filter(x=>x!==u)].slice(0,30).join('\n'))}catch(e){}}
+try{if(localStorage.getItem('chd-link-used')===null)localStorage.setItem('chd-link-used',localStorage.getItem('chd-clip-used')||'')}catch(e){}   // 이 목록이 생기기 전에 자동으로 읽은 링크도 쓴 것으로 친다
 /* 앱: 네이버 지도에서 "링크 복사" 후 앱을 열면 클립보드 링크로 자동 시작. 같은 링크는 한 번만 */
 function clipLink(){
   if(!(IS_APP&&ChdNative.readClipboard))return '';
@@ -2718,7 +2724,7 @@ function clipLink(){
   const m=clip.match(/https:\/\/(naver\.me\/[\w-]+|(?:[\w-]+\.)*naver\.com\/[^\s]*place[^\s]*)/)||clip.match(PROD_RE);
   if(!m)return '';
   let used='';try{used=localStorage.getItem('chd-clip-used')||''}catch(e){}
-  if(used===m[0])return '';
+  if(used===m[0]||linkUsed(clip))return '';
   try{localStorage.setItem('chd-clip-used',m[0])}catch(e){}
   return clip.trim();
 }
@@ -2796,7 +2802,7 @@ function easyCards(){
     const go2=el('button','e-btn primary','가져오기');go2.type='button';
     const msg=el('div','e-tip','');
     const run=async()=>{go2.disabled=true;go2.textContent='가져오는 중…';msg.textContent='';msg.append(skel());
-      try{const d=await fetchPlace(inp.value);go2.disabled=false;go2.textContent='가져오기';msg.textContent='';afterFetch(d)}catch(e){msg.textContent=e.message||String(e);go2.disabled=false;go2.textContent='가져오기';if(e&&e.input)shake(inp)}};
+      try{const d=await fetchPlace(inp.value);useLink(inp.value);go2.disabled=false;go2.textContent='가져오기';msg.textContent='';afterFetch(d)}catch(e){msg.textContent=e.message||String(e);go2.disabled=false;go2.textContent='가져오기';if(e&&e.input)shake(inp)}};
     go2.onclick=run;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};
     if(RESUME&&RESUME.name){
       const r=RESUME;let st=0;try{st=(JSON.parse(localStorage.getItem('chd-memo-v2-'+r.id)||'{}').step||0)}catch(e){}
@@ -3663,7 +3669,7 @@ function addPlanFlow(){openAct(b=>{
   const inp=document.createElement('input');inp.type='text';inp.placeholder='네이버 지도 · 스마트스토어 · 쿠팡 링크';inp.autocomplete='off';
   const go=el('button','e-btn primary','가져오기');go.type='button';const msg=el('div','e-tip','');
   const run=async()=>{go.disabled=true;go.textContent='가져오는 중…';msg.textContent='';msg.append(skel());
-    try{openPlanSheet(sanitize(await fetchPlace(inp.value)))}catch(e){msg.textContent=e.message||String(e);go.disabled=false;go.textContent='가져오기';if(e&&e.input)shake(inp)}};
+    try{const d=sanitize(await fetchPlace(inp.value));useLink(inp.value);openPlanSheet(d)}catch(e){msg.textContent=e.message||String(e);go.disabled=false;go.textContent='가져오기';if(e&&e.input)shake(inp)}};
   go.onclick=run;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};
   const nb=el('button','e-btn','직접 입력하기');nb.type='button';nb.style.marginTop='8px';nb.onclick=()=>manualStart();
   b.append(inp,go,msg,el('div','or-line','또는'),nb);setTimeout(()=>inp.focus(),250);
@@ -4203,13 +4209,13 @@ async function fetchAndChoose(text){
   openAct(b=>{b.dataset.fetch=tok;b.append(el('h3','','캠페인 추가'),skel())});
   /* 가져오는 사이에 다른 창(사진 넣기, 새로 들어온 링크)이 떴으면 이 결과는 띄우지 않는다 */
   const gone=()=>document.body.classList.contains('act')&&$('#actBody').dataset.fetch!==tok;
-  try{const d=await fetchPlace(text);if(gone())return;closeAct();afterFetch(d)}catch(e){if(gone())return;toast(e.message||String(e));pasteSheet(text)}
+  try{const d=await fetchPlace(text);if(gone())return;useLink(text);closeAct();afterFetch(d)}catch(e){if(gone())return;toast(e.message||String(e));pasteSheet(text)}
 }
 function pasteSheet(prefill){openAct(b=>{
   const inp=document.createElement('input');inp.type='text';inp.placeholder='네이버 지도 · 스마트스토어 · 쿠팡 링크';inp.autocomplete='off';inp.value=prefill||'';
   const go=el('button','e-btn primary','가져오기');go.type='button';const msg=el('div','e-tip','');
   const run=async()=>{go.disabled=true;go.textContent='가져오는 중…';msg.textContent='';msg.append(skel());
-    try{const d=await fetchPlace(inp.value);closeAct();afterFetch(d)}catch(e){msg.textContent=e.message||String(e);go.disabled=false;go.textContent='가져오기';if(e&&e.input)shake(inp)}};
+    try{const d=await fetchPlace(inp.value);useLink(inp.value);closeAct();afterFetch(d)}catch(e){msg.textContent=e.message||String(e);go.disabled=false;go.textContent='가져오기';if(e&&e.input)shake(inp)}};
   go.onclick=run;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};
   const nb=el('button','e-btn','직접 입력하기');nb.type='button';nb.onclick=()=>manualStart();
   const kb=el('button','e-btn','키워드 추가');kb.type='button';kb.onclick=()=>kwAddSheet();const nr=el('div','done-row');nr.append(nb,kb);
@@ -4221,7 +4227,8 @@ async function readClip(){
 }
 async function addFromLink(){
   const c=await readClip();
-  if(/https:\/\/(naver\.me\/|[\w.-]*naver\.com\/)/.test(c)||PROD_RE.test(c))fetchAndChoose(c);else pasteSheet('');
+  /* 새로 복사한 링크면 바로 열고, 링크가 없거나 한 번 쓴 링크가 남아 있으면 새로 입력하는 창 */
+  if(!linkUsed(c)&&(/https:\/\/(naver\.me\/|[\w.-]*naver\.com\/)/.test(c)||PROD_RE.test(c)))fetchAndChoose(c);else pasteSheet('');
 }
 /* 하단 메모 바: 누르면 바로 녹음, 꾹 누르면 누르는 동안만 녹음, 위아래로 끌면 다른 캠페인 */
 (()=>{const b=$('#dkPaste');let t=null,held=false,y0=null,acc=0,dragged=false;
@@ -4617,7 +4624,7 @@ function openMdView(){openAct(b=>{
 /* ---------- 백업·복원 ---------- */
 const DEV_MAIL='hello@hugissiat.com';
 const STORE_URL='https://play.google.com/store/apps/details?id=com.portpapa.hugissiat';
-function backupData(){const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('chd-')&&k!=='chd-clip-used')d[k]=localStorage.getItem(k)}return JSON.stringify({v:1,at:Date.now(),data:d})}
+function backupData(){const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('chd-')&&k!=='chd-clip-used'&&k!=='chd-link-used')d[k]=localStorage.getItem(k)}return JSON.stringify({v:1,at:Date.now(),data:d})}
 const lastBackup=()=>Number(localStorage.getItem('chd-backup-at')||0);
 function runBackup(silent){if(!(IS_APP&&ChdNative.driveBackup))return;if(!silent)dpShow('backup');ChdNative.driveBackup(backupData(),!!silent)}
 window.chdBackup=s=>{let o={};try{o=JSON.parse(s)}catch(e){}
