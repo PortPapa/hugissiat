@@ -388,6 +388,7 @@ public class MainActivity extends Activity {
         File[] old = d.listFiles();
         if (old != null) for (File f : old) f.delete();
         int n = 0;
+        java.util.HashMap<String, String> days = new java.util.HashMap<>();
         ContentResolver cr = getContentResolver();
         for (Uri u : us) {
             String ext = extOf(cr, u);
@@ -397,8 +398,11 @@ public class MainActivity extends Activity {
                 int k;
                 while ((k = in.read(b)) > 0) os.write(b, 0, k);
                 n++;
-            } catch (Exception e) { out.delete(); }
+            } catch (Exception e) { out.delete(); continue; }
+            String day = takenDay(out, u);
+            if (day != null) days.put(out.getName(), day);
         }
+        saveTaken(d, days);
         return n;
     }
 
@@ -673,7 +677,8 @@ public class MainActivity extends Activity {
 
     /* ---------- 사진: 고른 사진을 캐시에 01.jpg, 02.jpg…로 복사해 두고 보내기 때 같이 보낸다 ---------- */
     private static final int REQ_PICK = 41, REQ_GUIDE = 42;
-    private volatile String guideKey = "_";
+    private volatile String guideKey = "_", pickKey = null;
+    private final Object importLock = new Object();
 
     /* ---------- 캠페인 가이드: PDF·캡처·텍스트 파일. 드라이브 저장 때 '가이드' 폴더로 ---------- */
     private File guideDirOf(String key) {
@@ -773,13 +778,6 @@ public class MainActivity extends Activity {
         return fs;
     }
 
-    private int nextPhotoNo() {
-        int max = 0;
-        for (File f : photoFiles()) {
-            try { max = Math.max(max, Integer.parseInt(f.getName().replaceAll("\\..*$", ""))); } catch (Exception ignored) {}
-        }
-        return max + 1;
-    }
 
     private String thumbOf(File f) {
         return isVideo(f) ? videoData(f, 240, 70) : imageData(f, 240, 70);
@@ -909,6 +907,52 @@ public class MainActivity extends Activity {
             try (OutputStream os = new FileOutputStream(f)) { os.write(b.toString().getBytes(StandardCharsets.UTF_8)); } } catch (Exception ignored) {}
     }
     private boolean isFreed(File f) { Long n = freedOf(f.getParentFile()).get(f.getName()); return n != null && n == f.length(); }
+
+    /* ---------- 사진 찍은 날(0.9.29~): 들여올 때 사진을 줄이면서 찍은 날 정보가 사라지므로, 줄이기 전에 읽어 적어 둔다 (.taken = 이름\t2025-09-14, 모르면 이름\t-) ---------- */
+    private final Object takenLock = new Object();
+    private java.util.HashMap<String, String> takenOf(File dir) {
+        java.util.HashMap<String, String> m = new java.util.HashMap<>();
+        try { File f = new File(dir, ".taken"); if (!f.isFile()) return m;
+            for (String ln : new String(readAll(f), StandardCharsets.UTF_8).split("\n")) { String[] p = ln.split("\t"); if (p.length == 2) m.put(p[0], p[1].trim()); }
+        } catch (Exception ignored) {}
+        return m;
+    }
+    private void saveTaken(File dir, java.util.HashMap<String, String> m) {
+        try { File f = new File(dir, ".taken"); if (m.isEmpty()) { f.delete(); return; }
+            StringBuilder b = new StringBuilder(); for (java.util.Map.Entry<String, String> e : m.entrySet()) b.append(e.getKey()).append('\t').append(e.getValue()).append('\n');
+            File tmp = new File(dir, ".taken.part");
+            try (OutputStream os = new FileOutputStream(tmp)) { os.write(b.toString().getBytes(StandardCharsets.UTF_8)); }
+            if (!tmp.renameTo(f)) tmp.delete(); } catch (Exception ignored) {}
+    }
+    /** 같은 번호를 다시 쓸 수 있으므로 날짜를 몰라도(null) 꼭 적어서 예전 사진의 날짜가 남지 않게 한다 */
+    private void putTaken(File dir, String name, String day) {
+        synchronized (takenLock) { java.util.HashMap<String, String> m = takenOf(dir); m.put(name, day == null ? "-" : day); saveTaken(dir, m); }
+    }
+    private void dropTaken(File dir, String name) {
+        synchronized (takenLock) { java.util.HashMap<String, String> m = takenOf(dir); if (m.remove(name) != null) saveTaken(dir, m); }
+    }
+    /** 사진·영상 파일 안에 적힌 찍은 날 (없으면 null) */
+    private static String fileDay(File f) {
+        if (isVideo(f)) {
+            MediaMetadataRetriever r = new MediaMetadataRetriever();
+            try { r.setDataSource(f.getAbsolutePath()); return TakenDay.video(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE), java.util.TimeZone.getDefault()); }
+            catch (Throwable e) { return null; } finally { try { r.release(); } catch (Throwable ignored) {} }
+        }
+        try {
+            ExifInterface x = new ExifInterface(f.getAbsolutePath());
+            String d = TakenDay.exif(x.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL));
+            return d != null ? d : TakenDay.exif(x.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED));
+        } catch (Throwable e) { return null; }
+    }
+    /** 고른 사진의 찍은 날: 사진 안에 적힌 날 → 파일 이름의 날 → 사진첩이 알려 주는 날 */
+    private String takenDay(File f, Uri u) {
+        String d = fileDay(f);
+        if (d == null && u != null) d = TakenDay.name(displayName(u), java.util.TimeZone.getDefault());
+        if (d == null && u != null) try (android.database.Cursor c = getContentResolver().query(u, new String[]{MediaStore.MediaColumns.DATE_TAKEN}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) d = TakenDay.millis(c.getLong(0), java.util.TimeZone.getDefault());
+        } catch (Throwable ignored) {}
+        return d;
+    }
 
     private String photosJson() {
         JSONArray a = new JSONArray();
@@ -1651,6 +1695,7 @@ public class MainActivity extends Activity {
             // 4) 사진: 알던 파일은 이름만 맞추고, 없는 것만 올린다
             final String prefix = job.optString("prefix", "").replaceAll("[\\\\/:*?\"<>|]", " ").trim();
             JSONObject known = job.optJSONObject("files");
+            final JSONObject names = job.optJSONObject("names"); // {"01.jpg":"2025-09-14 카시트 01"} (0.9.29~, 키워드 기록)
             final java.util.concurrent.ConcurrentHashMap<String, String> map = new java.util.concurrent.ConcurrentHashMap<>();
             final java.util.HashMap<String, String> byId = new java.util.HashMap<>();
             for (java.util.Map.Entry<String, String> e : list.entrySet()) byId.put(e.getValue(), e.getKey());
@@ -1664,8 +1709,10 @@ public class MainActivity extends Activity {
             for (int k = 0; k < pn; k++) {
                 final int idx = k; final File f = photos[k];
                 final boolean vid = isVideo(f);
-                final String orig = (prefix.isEmpty() ? "" : prefix + " ") + f.getName();
-                final String want = vid ? orig : (prefix.isEmpty() ? "" : prefix + " ") + f.getName().replaceAll("\\.[^.]+$", "") + ".jpg";
+                final String given = names == null ? "" : names.optString(f.getName(), "").replaceAll("[\\\\/:*?\"<>|]", " ").trim();
+                final String stem = !given.isEmpty() ? given : (prefix.isEmpty() ? "" : prefix + " ") + f.getName().replaceAll("\\.[^.]+$", "");
+                final String orig = stem + f.getName().replaceAll("^.*(\\.[^.]+)$", "$1");
+                final String want = vid ? orig : stem + ".jpg";
                 final String kid = known != null ? known.optString(f.getName(), "") : "";
                 fs.add(px.submit(() -> {
                     if (err[0] != null) return;
@@ -1803,12 +1850,15 @@ public class MainActivity extends Activity {
         }
         if (uris.isEmpty()) return;
         runOnUiThread(() -> Toast.makeText(this, "사진·영상 " + uris.size() + "개를 불러오는 중이에요", Toast.LENGTH_SHORT).show());
-        pool.execute(() -> {
-            int no = nextPhotoNo();
+        // 고르기 시작한 기록에 넣는다 (불러오는 사이 다른 기록을 열어도 섞이지 않게)
+        final String key = pickKey != null ? pickKey : appPrefs().getString("pickKey", photoKey);
+        pool.execute(() -> { synchronized (importLock) { // 연달아 두 번 골라도 번호가 겹치지 않게 차례로
+            int no = nextPhotoNoOf(key);
+            final File dir = photoDirOf(key);
             ContentResolver cr = getContentResolver();
             for (Uri u : uris) {
                 String ext = extOf(cr, u);
-                File out = new File(photoDir(), String.format(java.util.Locale.ROOT, "%02d.%s", no++, ext));
+                File out = new File(dir, String.format(java.util.Locale.ROOT, "%02d.%s", no++, ext));
                 try (InputStream in = cr.openInputStream(u); OutputStream os = new FileOutputStream(out)) {
                     byte[] b = new byte[65536];
                     int n;
@@ -1817,9 +1867,11 @@ public class MainActivity extends Activity {
                     out.delete();
                     continue;
                 }
-                shrinkPhoto(out, true);
+                String day = takenDay(out, u);
+                putTaken(dir, shrinkPhoto(out, true).getName(), day);
             }
-            pushPhotos();
+            }
+            if (key.equals(photoKey)) pushPhotos();
         });
     }
 
@@ -2200,6 +2252,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pickPhotos() {
             if (!trusted) return;
+            pickKey = photoKey; // 고르는 동안 앱이 다시 켜져도 어느 기록에 넣을지 잊지 않게
+            appPrefs().edit().putString("pickKey", photoKey).apply();
             runOnUiThread(() -> {
                 Intent i;
                 if (Build.VERSION.SDK_INT >= 33) {
@@ -2337,6 +2391,7 @@ public class MainActivity extends Activity {
                 JSONArray a = new JSONArray(json);
                 File d = photoDir();
                 java.util.HashMap<String, Long> fr0 = freedOf(d), fr1 = new java.util.HashMap<>();
+                java.util.HashMap<String, String> tk0 = takenOf(d), tk1 = new java.util.HashMap<>();
                 ArrayList<File> tmp = new ArrayList<>();
                 for (int i = 0; i < a.length(); i++) {
                     String n = a.getString(i);
@@ -2353,9 +2408,11 @@ public class MainActivity extends Activity {
                     String nn = String.format(java.util.Locale.ROOT, "%02d.%s", i + 1, ext);
                     String on = n.replaceFirst("^\\.r\\d+_", "");
                     if (fr0.containsKey(on)) fr1.put(nn, fr0.get(on));
+                    if (tk0.containsKey(on)) tk1.put(nn, tk0.get(on));
                     t.renameTo(new File(d, nn));
                 }
                 saveFreed(d, fr1);
+                synchronized (takenLock) { saveTaken(d, tk1); }
             } catch (Exception ignored) {}
             return photosJson();
         }
@@ -2371,13 +2428,36 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void removePhoto(String name) {
             if (!trusted || name == null || name.contains("/") || name.contains("..")) return;
-            new File(photoDir(), name).delete();
+            File d = photoDir();
+            new File(d, name).delete();
+            dropTaken(d, name);
+        }
+
+        /** 사진마다 찍은 날: {"01.jpg":"2025-09-14"} (모르는 사진은 빠진다). 예전에 넣은 사진은 파일에 남은 정보로 한 번만 확인한다 */
+        @JavascriptInterface
+        public String photoDates(String key) {
+            JSONObject o = new JSONObject();
+            if (!trusted || key == null) return o.toString();
+            try {
+                File d = photoDirOf(key);
+                synchronized (takenLock) {
+                    java.util.HashMap<String, String> m = takenOf(d); boolean dirty = false;
+                    for (File f : photoFilesOf(key)) {
+                        String v = m.get(f.getName());
+                        if (v == null) { v = fileDay(f); if (v == null) v = "-"; m.put(f.getName(), v); dirty = true; }
+                        if (v.length() == 10) o.put(f.getName(), v);
+                    }
+                    if (dirty) saveTaken(d, m);
+                }
+            } catch (Exception ignored) {}
+            return o.toString();
         }
 
         @JavascriptInterface
         public void clearPhotos() {
             if (!trusted) return;
             for (File f : photoFiles()) f.delete();
+            synchronized (takenLock) { saveTaken(photoDir(), new java.util.HashMap<>()); }
         }
 
         /** 지금 쓰는 가게를 알려주면 그 가게 사진 폴더로 바꾼다 */
@@ -2432,7 +2512,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int importShared(String key) {
             if (!trusted) return 0;
-            File[] fs = incomingDir().listFiles(File::isFile);
+            File[] fs = incomingDir().listFiles(f -> f.isFile() && !f.getName().startsWith("."));
+            java.util.HashMap<String, String> days = takenOf(incomingDir());
             incomingPhotos = 0;
             if (fs == null) return 0;
             Arrays.sort(fs, (a, b) -> a.getName().compareTo(b.getName()));
@@ -2441,7 +2522,8 @@ public class MainActivity extends Activity {
             for (File f : fs) {
                 String ext = f.getName().replaceAll("^.*\\.", "");
                 File dst = new File(dir, String.format(java.util.Locale.ROOT, "%02d.%s", no++, ext));
-                if (f.renameTo(dst)) { n++; shrinkPhoto(dst, true); }
+                String from = f.getName();
+                if (f.renameTo(dst)) { n++; putTaken(dir, shrinkPhoto(dst, true).getName(), days.get(from)); }
             }
             if (safeKey(key).equals(photoKey)) pushPhotos();
             return n;
@@ -2663,6 +2745,7 @@ public class MainActivity extends Activity {
                     byte[] small = Base64.decode(du.substring(c + 1), Base64.DEFAULT);
                     if (small.length == 0 || small.length >= f.length()) continue;
                     long before = f.length();
+                    synchronized (takenLock) { java.util.HashMap<String, String> tk = takenOf(d); if (!tk.containsKey(n)) { String v = fileDay(f); tk.put(n, v == null ? "-" : v); saveTaken(d, tk); } }
                     File tmp = new File(d, "." + n + ".part");
                     try (OutputStream os = new FileOutputStream(tmp)) { os.write(small); }
                     if (!tmp.renameTo(f)) { tmp.delete(); continue; }
