@@ -132,6 +132,7 @@ body.act #actBg{opacity:1;pointer-events:auto}body.act #act{transform:none}
 .btn.primary.sm{color:#fff}
 .e-memo{display:flex;justify-content:flex-end;gap:6px;margin:10px 0 10px}
 .e-memo button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px;color:var(--acc-ink)}
+@media(max-width:380px){.e-memo{gap:4px}.e-memo button{padding:5px 9px}}
 /* 자세히 쓰기: 모바일에서는 한 번에 한 섹션만 펼치는 Accordion */
 .sec h2 .badge{margin-left:8px;font-size:12px;font-weight:600;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:2px 8px;vertical-align:2px}
 .sec h2 .chev{display:none}
@@ -867,8 +868,8 @@ button.acc{margin-bottom:0;overflow:visible}
   <ol>
     <li>네이버 지도에서 가게를 열고 <b>공유 → 후기씨앗</b> (또는 아래 <b>+</b>에 링크 붙여넣기)</li>
     <li>현장에서는 아래 <b>메모 바</b>를 누르고 말로 메모하기. 메모 탭에 모여요</li>
-    <li>다녀온 뒤 질문에 탭으로 답하고 사진 고르기. 모르는 건 건너뛰기</li>
-    <li><b>드라이브에 저장</b>을 누르면 기록과 사진이 한 번에 저장돼요</li>
+    <li>다녀온 뒤 질문에 탭으로 답하고 사진/영상 고르기. 모르는 건 건너뛰기</li>
+    <li><b>드라이브에 저장</b>을 누르면 기록과 사진/영상이 한 번에 저장돼요</li>
     <li>블로그에 올린 뒤 홈에서 <b>올렸어요</b>를 누르면 내 정원의 새싹이 자라요</li>
   </ol>
   <p><b>손동작</b> 목록 줄을 왼쪽으로 밀면 메모·수정, 화면을 좌우로 밀면 탭 이동, 메모 바를 위아래로 밀면 메모할 가게가 바뀌어요.</p>
@@ -1444,7 +1445,7 @@ function sections(){
       T('oneLine','내 말로 한 줄 총평',X.oneLinePh),
       A('freeMemo','생각나는 대로 남긴 메모','순서·말투 상관없이 떠오르는 것')
     ]},
-    {id:'photos',title:'사진',desc:'',type:'photopick'}
+    {id:'photos',title:'사진/영상',desc:'',type:'photopick'}
   ];
   return list.filter(Boolean);
 }
@@ -1851,7 +1852,7 @@ function checks(){
     [C.item+' 디테일',S.items.some(i=>i.detail.trim())],
     ['동행자 반응',!!(V('reactStory')||V('react'))||sel('with').includes('혼자')],
     ['솔직한 아쉬움',!!(V('cons')||V('consMemo'))||V('consTone')==='넣지 않기'||Object.keys(S.h.cons||{}).length>0],
-    ['사진·메모',!!V('freeMemo')||PHOTOS.length>0||(!!PLACE&&getQM(PLACE.id).length>0)]
+    ['사진/영상·메모',!!V('freeMemo')||PHOTOS.length>0||(!!PLACE&&getQM(PLACE.id).length>0)]
   ];
 }
 function renderTOC(){
@@ -1925,7 +1926,7 @@ function removePhotos(idxs){
   const commit=()=>{PCOMMIT.delete(key);if(!PDEL.has(key))return;PDEL.delete(key);items.forEach(x=>{if(IS_APP&&ChdNative.removePhoto)ChdNative.removePhoto(x.p.name)});if(rid)photoGone(rid,items.map(x=>x.p.name))};
   PDEL.set(key,items.map(x=>x.p.name));PCOMMIT.set(key,commit);setTimeout(commit,5200);
   buzz(12);changed();refreshPhotoViews();
-  undoToast('사진 '+items.length+'장을 뺐어요',()=>{PDEL.delete(key);items.slice().reverse().forEach(x=>PHOTOS.splice(Math.min(x.i,PHOTOS.length),0,x.p));changed();refreshPhotoViews()});
+  undoToast('사진/영상 '+items.length+'개를 뺐어요',()=>{PDEL.delete(key);items.slice().reverse().forEach(x=>PHOTOS.splice(Math.min(x.i,PHOTOS.length),0,x.p));changed();refreshPhotoViews()});
 }
 function removePhoto(i){removePhotos([i])}
 const pendingNames=()=>new Set([...PDEL.values()].flat());
@@ -2109,7 +2110,7 @@ window.chdDrive=s=>{
   if(o.ok&&rid){const js=upJobs();if(js[rid]){delete js[rid];setUpJobs(js)}}
   if(o.ok){let job=q&&q.job;if(!job){try{job=JSON.parse((upJobs()[rid]||{}).job||'null')}catch(e){}}
     markDrive(rid,o,job);if(b&&mine)driveLbl('드라이브에 다시 저장');
-    const m=who+'드라이브에 저장했어요'+(o.added?' · 사진 '+o.added+'장':'')+(o.trashed?' · 뺀 사진 '+o.trashed+'장 정리':'')+(o.guideFail?' · 가이드 일부 실패':'');if(card&&!more)dpEnd(true,m);else toast(m);if(TAB==='me')renderMe();try{if(typeof renderView==='function'&&!inFlow())renderView()}catch(e){}refreshCard(rid);return}
+    const m=who+'드라이브에 저장했어요'+(o.added?' · 사진/영상 '+o.added+'개':'')+(o.trashed?' · 뺀 것 '+o.trashed+'개 정리':'')+(o.guideFail?' · 가이드 일부 실패':'');if(card&&!more)dpEnd(true,m);else toast(m);if(TAB==='me')renderMe();try{if(typeof renderView==='function'&&!inFlow())renderView()}catch(e){}refreshCard(rid);return}
   const em=who+(o.error||'저장하지 못했어요');if(card&&!more)dpEnd(false,em);else toast(em);if(TAB==='me')renderMe();refreshCard(rid);
 };
 /* ---------- 웹(hugissiat.com)에서 추가한 갈 곳 받기 ---------- */
@@ -2170,7 +2171,7 @@ function sharedRec(i,r){openAct(b=>{const nm=el('div','ps-nm');nm.append(r.name|
   const ct=campText(r,null);if(ct)b.append(el('div','ps-meta',(r.visitDate?recDate(r)+' 방문 · ':'')+ct));
   if(r.sum&&r.sum.length){const bx=el('div','ps-box');bx.append(el('div','ps-bh','경험 요약'));const t=el('div','ps-sum');r.sum.forEach((l,k)=>{if(k)t.append(document.createElement('br'));t.append(l)});bx.append(t);b.append(bx)}
   const ch=el('div','e-choices');
-  if(r.folder){const f=el('button','e-btn primary','드라이브에서 사진·기록 글 보기');f.type='button';f.onclick=()=>{location.href=r.folder};ch.append(f)}
+  if(r.folder){const f=el('button','e-btn primary','드라이브에서 사진/영상·기록 글 보기');f.type='button';f.onclick=()=>{location.href=r.folder};ch.append(f)}
   if(r.postUrl){const p=el('button','e-btn','올린 블로그 글 보기');p.type='button';p.onclick=()=>{location.href=r.postUrl};ch.append(p)}
   const bk=el('button','e-btn','목록으로');bk.type='button';bk.onclick=()=>sharedSheet(i);ch.append(bk);b.append(ch)})}
 function mergeWebInbox(o){
@@ -2208,7 +2209,7 @@ window.chdProgress=str=>{let o={};try{o=JSON.parse(str)}catch(e){return}
   const c=$('#dprog'),now=Date.now(),p=o.total>0?Math.min(1,o.done/o.total):0,pc=Math.round(p*100);
   const prep=o.stage==='prep';if(!prep&&!DP.t0){DP.t0=now;DP.d0=o.done}
   c.classList.toggle('wait',prep);c.querySelector('.dp-bar i').style.width=pc+'%';c.querySelector('.dp-p').textContent=prep?'':pc+'%';
-  let st=prep?'폴더 확인하는 중…':o.stage==='md'?'기록 글 저장하는 중':o.stage==='guide'?'가이드 저장하는 중':o.stage==='photo'?'사진 '+o.i+' / '+o.n:o.stage==='done'?'마무리하는 중':'';
+  let st=prep?'폴더 확인하는 중…':o.stage==='md'?'기록 글 저장하는 중':o.stage==='guide'?'가이드 저장하는 중':o.stage==='photo'?'사진/영상 '+o.i+' / '+o.n:o.stage==='done'?'마무리하는 중':'';
   const dt=now-DP.t0,dd=o.done-DP.d0;if(DP.t0&&dt>1500&&dd>0&&p<1)st+=' · '+etaTxt((o.total-o.done)/(dd/dt)/1000);
   if(o.queue>0)st+=' · '+o.queue+'개 대기';if(o.op==='save'&&bgUp()&&!DP.min)st+=' · 눌러서 접기';
   c.querySelector('.dp-s').textContent=st;
@@ -2257,10 +2258,10 @@ function movePhoto(from,to){
 }
 function openPhotoSheet(){PHOTO_SHEET=true;openAct(b=>{
   const upN=PHOTOS.filter(p=>upHas(p.name)).length;
-  const hd=el('div','ph-hd');hd.append(el('h3','',PSEL?PSEL.size+'장 선택':'사진'+(PHOTOS.length?' '+PHOTOS.length+'장':'')+(upN&&!PSEL?' · 드라이브 '+upN+'장':'')));
+  const hd=el('div','ph-hd');hd.append(el('h3','',PSEL?PSEL.size+'개 선택':'사진/영상'+(PHOTOS.length?' '+PHOTOS.length+'개':'')+(upN&&!PSEL?' · 드라이브 '+upN+'개':'')));
   if(PSEL){const del=el('button','ph-del','빼기');del.type='button';del.disabled=!PSEL.size;del.onclick=()=>{const s=[...PSEL];PSEL=null;removePhotos(s)};
     const cc=el('button','ph-cc','취소');cc.type='button';cc.onclick=()=>{PSEL=null;refreshPhotoViews()};hd.append(cc,del)}
-  else if(PHOTOS.length>1)hd.append(el('span','ph-tip','꾹 눌러 끌면 순서 바꾸기 · 그냥 떼면 여러 장 선택'));
+  else if(PHOTOS.length>1)hd.append(el('span','ph-tip','꾹 눌러 끌면 순서 바꾸기 · 그냥 떼면 여러 개 선택'));
   b.append(hd);
   if(PHOTOS.length){const g=el('div','thumbs'+(PSEL?' sel':''));
     PHOTOS.forEach((p,i)=>{const t=el('div','th'+(PSEL&&PSEL.has(i)?' on':''));t.dataset.n=p.name;const im=document.createElement('img');im.src=p.thumb;im.alt='';const s=el('span','',String(i+1));const ub=upBadge(p);if(ub)t.append(ub);if(p.video)t.append(el('i','vb','▶ 영상'));
@@ -2268,19 +2269,19 @@ function openPhotoSheet(){PHOTO_SHEET=true;openAct(b=>{
       else{const x=el('button','','×');x.type='button';x.onclick=e=>{e.stopPropagation();removePhoto(i)};t.append(im,s,x);t.onclick=()=>{if(t._held){t._held=false;return}lightbox(i)};dragTile(t,i,g)}
       g.append(t)});
     b.append(g)}
-  const pk=el('button','e-btn primary',PHOTOS.length?'사진 더 고르기':'사진첩에서 고르기');pk.type='button';pk.onclick=pickPhotos;
+  const pk=el('button','e-btn primary',PHOTOS.length?'사진/영상 더 고르기':'사진/영상 고르기');pk.type='button';pk.onclick=pickPhotos;
   const dn=el('button','e-btn ghost','완료');dn.type='button';dn.onclick=()=>{if(isKwP(PLACE))kwSheet();else closeAct()};
   b.append(pk,dn);
 })}
 function photoBlock(){
   const w=el('div');
-  w.append(el('div','e-label',`후기에 쓸 사진 (선택)${PHOTOS.length?' · '+PHOTOS.length+'장':''}`));
+  w.append(el('div','e-label',`후기에 쓸 사진/영상 (선택)${PHOTOS.length?' · '+PHOTOS.length+'개':''}`));
   if(PHOTOS.length){
     const g=el('div','thumbs');
     PHOTOS.forEach((p,i)=>{const t=el('div','th');t.dataset.n=p.name;const im=document.createElement('img');im.src=p.thumb;im.alt='';const s=el('span','',String(i+1));const x=el('button','','×');x.type='button';x.onclick=()=>removePhoto(i);t.append(im,s,x);const ub=upBadge(p);if(ub)t.append(ub);if(p.video)t.append(el('i','vb','▶ 영상'));g.append(t)});
     w.append(g);
   }
-  const b=el('button','mic',PHOTOS.length?'사진 더 고르기':'사진 고르기');b.type='button';b.onclick=pickPhotos;w.append(b);
+  const b=el('button','mic',PHOTOS.length?'사진/영상 더 고르기':'사진/영상 고르기');b.type='button';b.onclick=pickPhotos;w.append(b);
   return w;
 }
 /* ---------- 광고 자리: 보내기·저장이 끝나는 시점. 나중에 앱(AdMob)에서 ChdNative.showAd만 붙이면 된다 ---------- */
@@ -2997,10 +2998,10 @@ function easyCards(){
     const sm=doneSum();b.append(el('div','done-sum',sm.text));
     const bl=el('div','bloom grow');{const g=growNow();bl.innerHTML=flowerSvg(g.mo,g.st);bl.append(growTrack(g,!S.posted),el('div','gt-msg',doneMsg(g)))}
     b.append(bl);if(!NO_CONFETTI&&sm.total)confetti();
-    if(PHOTOS.length){const row=el('div','pile-row');const pile=el('button','pile');pile.type='button';pile.setAttribute('aria-label','사진 '+PHOTOS.length+'장 보기');
+    if(PHOTOS.length){const row=el('div','pile-row');const pile=el('button','pile');pile.type='button';pile.setAttribute('aria-label','사진/영상 '+PHOTOS.length+'개 보기');
       PHOTOS.slice(-3).forEach((p,i,a)=>{const im=document.createElement('img');im.src=p.thumb;im.alt='';im.className='p'+(a.length-1-i);pile.append(im)});
       pile.append(el('span','pile-n',String(PHOTOS.length)));pile.onclick=()=>openPhotoSheet();
-      const ad=el('button','pile-add','+');ad.type='button';ad.setAttribute('aria-label','사진 추가');ad.onclick=pickPhotos;row.append(pile,ad);b.append(row)}
+      const ad=el('button','pile-add','+');ad.type='button';ad.setAttribute('aria-label','사진/영상 추가');ad.onclick=pickPhotos;row.append(pile,ad);b.append(row)}
     b.append(campLine(()=>{try{renderEasyKeep()}catch(e){}}));
     if(canDrive()){ // 드라이브 저장이 주인공. 저장이 끝나면 프롬프트 복사가 이어진다. 보내기·복사하기는 아래 "다른 방법으로 보내기"로
       const saved=!!(S.drive&&S.drive.at),uq=UPQ[curRid()];
@@ -3023,7 +3024,7 @@ function easyCards(){
 }
 /* 완성 화면 한 줄 요약: 답·사진·현장 메모 수. 아무것도 없으면 그렇게 알려 주고 꽃가루도 뿌리지 않는다 */
 function doneSum(){let a=0;try{sections().forEach(s=>{if(s.id==='campaign'||s.type==='photopick')return;a+=secBody(s).filter(l=>/^- /.test(l)||/^### /.test(l)).length});a+=Object.values(S.rate||{}).filter(r=>r&&(r.p||r.s)).length}catch(e){}
-  const p=PHOTOS.length,m=PLACE?getQM(PLACE.id).length:0,total=a+p+m;return {a,p,m,total,text:total?'답 '+a+'개 · 사진 '+p+'장 · 메모 '+m+'개':'아직 적은 내용이 없어요'}}
+  const p=PHOTOS.length,m=PLACE?getQM(PLACE.id).length:0,total=a+p+m;return {a,p,m,total,text:total?'답 '+a+'개 · 사진/영상 '+p+'개 · 메모 '+m+'개':'아직 적은 내용이 없어요'}}
 function autoWhen(){if(S.autoWhen)return;S.autoWhen=1;const w=rv('when');if(w.sel||!S.f.visitDate||!S.f.visitTime){save();return}
   const [y,m,d]=S.f.visitDate.split('-').map(Number);const wk=[0,6].includes(new Date(y,m-1,d).getDay());const h=+S.f.visitTime.split(':')[0];
   w.sel=h<11?'오전':h<16?(wk?'주말 점심':'평일 점심'):h<21?(wk?'주말 저녁':'평일 저녁'):'늦은 밤';save()}
@@ -3051,7 +3052,7 @@ function renderEasy(){
   const ph=PLACE&&PLACE.photos&&PLACE.photos[0];
   if(ph&&!c.done&&c.id!=='start'&&S.step===0){const hh=el('div','e-hero');const im=document.createElement('img');im.src=px(ph,'f640_380');im.alt='';im.referrerPolicy='no-referrer';im.onerror=()=>hh.remove();hh.append(im);box.append(hh)}
   if(PLACE&&!c.done){const nm=getQM(PLACE.id).length;const mm=el('div','e-memo');const mb=el('button','',`+ 현장 메모${nm?` (${nm})`:''}`);mb.type='button';mb.onclick=()=>openQuickMemo(PLACE);
-    const pb=el('button','',`+ 사진${PHOTOS.length?` (${PHOTOS.length})`:''}`);pb.type='button';pb.onclick=()=>pickPhotos();
+    const pb=el('button','',`+ 사진/영상${PHOTOS.length?` (${PHOTOS.length})`:''}`);pb.type='button';pb.onclick=()=>pickPhotos();
     const cb=el('button','',S.f.due?'캠페인 · '+dday(S.f.due):'+ 캠페인 정보');cb.type='button';cb.onclick=()=>campSheet(renderEasyKeep);mm.append(pb,mb,cb);box.append(mm)}
   if(c.src&&c.hint)box.append(el('div','e-src',c.src));
   const qh=el('h1','e-q');const qm=String(c.q).match(/^(\S+)(\s[\s\S]*)$/);if(c.em&&!c.done){qh.append(el('em','',c.em),String(c.q).slice(c.em.length))}else if(qm&&!c.done){qh.append(el('em','',qm[1]),qm[2])}else qh.textContent=c.q;box.append(qh);if(c.sub)box.append(el('p','e-sub',c.sub));
@@ -3203,7 +3204,7 @@ function allRecs(){
 }
 function deleteRecord(id){VIS_C=null;
   {const st=recState(id)||{},d=st.drive||{},fid=d.folder||folderFromUrl(d.url);
-    if(fid&&bgUp()&&driveLinked())setTimeout(()=>openAct(b=>{b.append(...hInfo('드라이브 폴더도 지울까요?',['앱에서는 지웠어요. 드라이브에 저장된 이 기록 폴더(기록 글·사진·가이드)는 그대로 있어요.','휴지통으로 옮기면 30일 안에 드라이브에서 되살릴 수 있어요.']));
+    if(fid&&bgUp()&&driveLinked())setTimeout(()=>openAct(b=>{b.append(...hInfo('드라이브 폴더도 지울까요?',['앱에서는 지웠어요. 드라이브에 저장된 이 기록 폴더(기록 글, 사진/영상, 가이드)는 그대로 있어요.','휴지통으로 옮기면 30일 안에 드라이브에서 되살릴 수 있어요.']));
       const k=el('button','e-btn primary','드라이브엔 남겨두기');k.type='button';k.onclick=()=>closeAct();
       const t=el('button','e-btn','드라이브에서도 휴지통으로');t.type='button';t.onclick=()=>{closeAct();ChdNative.driveSave(JSON.stringify({op:'trash',folderId:fid,rid:String(id)}))};
       b.append(k,t)}),450)}
@@ -3260,7 +3261,7 @@ function getKws(){return allRecs().filter(r=>isKwP(r.place))}
 function kwSame(name,blog,skip){const n=norm(name).toLowerCase(),many=getBlogs().length>1;return getKws().find(r=>String(r.id)!==String(skip||'')&&norm(r.name).toLowerCase()===n&&(!many||!r.blog||!blog||r.blog===blog))}
 function kwCreate(name,blog){const now=Date.now(),id='k'+now.toString(36),p={id,name,kw:true,created:now};
   const st={mode:'kw',step:0,cat:'product',items:[newItem()],photos:[],h:{},hnote:{},f:{biz:name,blog:blog||''},kwq:{},created:now,updated:now};
-  try{localStorage.setItem('chd-place-'+id,JSON.stringify(p));localStorage.setItem('chd-memo-v2-'+id,JSON.stringify(st))}catch(e){toast('저장 공간이 부족해요. 내 정원에서 사진을 정리해 주세요');return null}
+  try{localStorage.setItem('chd-place-'+id,JSON.stringify(p));localStorage.setItem('chd-memo-v2-'+id,JSON.stringify(st))}catch(e){toast('저장 공간이 부족해요. 내 정원에서 사진/영상을 정리해 주세요');return null}
   if(blog)setSettings({lastBlog:blog});return p}
 function kwTouch(id){recPatch(id,st=>{st.updated=Date.now()})}
 /* 드라이브 위치: 후기씨앗 / (블로그) / 키워드 / 카시트. 공유 폴더에서는 겹치는 중간 폴더가 생기지 않게 한 단계로 */
@@ -3313,16 +3314,16 @@ function kwSheet(keep){if(!isKwP(PLACE)||!S)return;const y=keep?$('#act').scroll
     const same=!!(J&&J.synced),up=PHOTOS.filter(p=>upHas(p.name)).length;
     const nm=el('div','ps-nm');nm.append(pl.name);if(many&&S.f.blog)nm.append(el('span','ps-cat',S.f.blog));b.append(nm);
     const dd=saved?new Date(d0.at):null;
-    const mt=[PHOTOS.length?'사진 '+PHOTOS.length+'장':'',qm.length?'메모 '+qm.length+'개':'',busy?'드라이브에 저장하는 중':saved?(same?(dd.getMonth()+1)+'/'+dd.getDate()+' 드라이브 저장':'드라이브에 안 올라간 내용이 있어요'):''].filter(Boolean).join(' · ');
+    const mt=[PHOTOS.length?'사진/영상 '+PHOTOS.length+'개':'',qm.length?'메모 '+qm.length+'개':'',busy?'드라이브에 저장하는 중':saved?(same?(dd.getMonth()+1)+'/'+dd.getDate()+' 드라이브 저장':'드라이브에 안 올라간 내용이 있어요'):''].filter(Boolean).join(' · ');
     if(mt)b.append(el('div','ps-meta',mt));
     const acts=el('div','ps-acts kw-acts');const A=(ic,label,fn,main)=>{const x=el('button','ps-act'+(main?' main':''));x.type='button';const i=el('i');i.innerHTML=IC[ic];x.append(i,label);x.onclick=fn;acts.append(x);return x};
-    A('mic','메모',()=>kwMemo(),true);A('cam','사진',()=>pickPhotos());
+    A('mic','메모',()=>kwMemo(),true);A('cam','사진/영상',()=>pickPhotos());
     if(canDrive()){const x=A('drive',busy?'저장 중':!saved?'드라이브 저장':same?'저장됨':'다시 저장',()=>kwSave());x.disabled=busy}
     else A('copy','복사',()=>$('#btnCopy').click());
     b.append(acts);
     const H=(t,l,fn)=>{const h=el('div','rc-h');h.append(el('b','',t));if(l){const x=el('button','',l);x.type='button';x.onclick=fn;h.append(x)}b.append(h)};
-    H('사진'+(PHOTOS.length?' '+PHOTOS.length+'장':'')+(saved&&up?' · 드라이브 '+up+'장':''),PHOTOS.length?'전체 보기':'',()=>openPhotoSheet());
-    const pr=el('div','rc-ph');const ad=el('button','kw-ad','+');ad.type='button';ad.setAttribute('aria-label','사진 넣기');ad.onclick=()=>pickPhotos();pr.append(ad);
+    H('사진/영상'+(PHOTOS.length?' '+PHOTOS.length+'개':'')+(saved&&up?' · 드라이브 '+up+'개':''),PHOTOS.length?'전체 보기':'',()=>openPhotoSheet());
+    const pr=el('div','rc-ph');const ad=el('button','kw-ad','+');ad.type='button';ad.setAttribute('aria-label','사진/영상 넣기');ad.onclick=()=>pickPhotos();pr.append(ad);
     const tile=(p,i)=>{const d=el('button',upHas(p.name)?'up':'');d.type='button';const im=document.createElement('img');im.src=p.thumb;im.alt='';im.loading='lazy';d.append(im);if(p.video)d.append(el('i','vb','▶'));d.onclick=()=>lightbox(i);return d};
     PHOTOS.slice(-30).reverse().forEach((p,k)=>pr.append(tile(p,PHOTOS.length-1-k)));b.append(pr);
     H('내 경험'+(kwQN(S)?' '+kwQN(S)+'/'+KWQ.length:''));
@@ -3337,7 +3338,7 @@ function kwSheet(keep){if(!isKwP(PLACE)||!S)return;const y=keep?$('#act').scroll
     if(saved&&same)L('프롬프트 복사',()=>copyPrompt(id));
     if(saved&&d0.url)L('드라이브 폴더',()=>{location.href=d0.url});
     L(many?'이름·블로그 바꾸기':'이름 바꾸기',()=>kwEdit());
-    L('키워드 삭제',async()=>{if(!(await askConfirm(pl.name+' 키워드를 지울까요?','삭제',true,'경험, 메모, 사진이 모두 지워져요.')))return;if(KWO)KWO.drop=true;closeAct();deleteRecord(id);renderView();toast('지웠어요')},'del');
+    L('키워드 삭제',async()=>{if(!(await askConfirm(pl.name+' 키워드를 지울까요?','삭제',true,'경험, 메모, 사진/영상이 모두 지워져요.')))return;if(KWO)KWO.drop=true;closeAct();deleteRecord(id);renderView();toast('지웠어요')},'del');
     b.append(lk)});
   if(keep)$('#act').scrollTop=y}
 function kwSave(){if(getBlogs().length>1&&!S.f.blog){toast('어느 블로그 글인지 골라 주세요');kwEdit(kwSave);return}saveDrive();kwSheet(true)}
@@ -3392,11 +3393,11 @@ const THUMB_BASE='https://appassets.androidplatform.net/thumbs/';
 function kwCard(r){const st=recState(r.id)||{},nq=getQM(r.id).length,qn=kwQN(st);let ns=[];try{ns=IS_APP&&ChdNative.photoNames?JSON.parse(ChdNative.photoNames(String(r.id))||'[]'):[]}catch(e){}
   ns=phSort(ns.map(n=>({name:n}))).reverse();
   const c=el('button','kw-c');c.type='button';const h=el('div','kw-h');h.append(el('b','',r.name));if(getBlogs().length>1&&r.blog)h.append(el('span','',r.blog));h.append(el('small','',recDate(r)));c.append(h);
-  c.append(el('div','kw-s',[ns.length?'사진 '+ns.length+'장':'',nq?'메모 '+nq+'개':'',qn?'경험 '+qn+'/'+KWQ.length:'',st.drive&&st.drive.at?'드라이브 저장':''].filter(Boolean).join(' · ')||'아직 비어 있어요'));
+  c.append(el('div','kw-s',[ns.length?'사진/영상 '+ns.length+'개':'',nq?'메모 '+nq+'개':'',qn?'경험 '+qn+'/'+KWQ.length:'',st.drive&&st.drive.at?'드라이브 저장':''].filter(Boolean).join(' · ')||'아직 비어 있어요'));
   if(ns.length){const g=el('div','kw-t');ns.slice(0,4).forEach((p,i)=>{const t=el('i'),im=document.createElement('img');im.loading='lazy';im.alt='';im.src=THUMB_BASE+r.id+'/'+encodeURIComponent(p.name)+'?v='+(r.updated||0);im.onerror=()=>im.remove();t.append(im);if(i===3&&ns.length>4)t.append(el('em','','+'+(ns.length-4)));g.append(t)});c.append(g)}
   c.onclick=()=>openKw(r.id);return c}
 function renderKws(v){const ks=getKws();
-  if(!ks.length){const h=el('div','hello');h.innerHTML=sproutSvg(0);h.append(el('b','','아직 키워드가 없어요'),el('div','','카시트처럼 글로 쓸 키워드를 만들고\n사진과 경험을 날짜별로 모아요'));h.lastChild.style.whiteSpace='pre-line';
+  if(!ks.length){const h=el('div','hello');h.innerHTML=sproutSvg(0);h.append(el('b','','아직 키워드가 없어요'),el('div','','카시트처럼 글로 쓸 키워드를 만들고\n사진/영상과 경험을 날짜별로 모아요'));h.lastChild.style.whiteSpace='pre-line';
     const go=el('button','e-btn primary hello-go','키워드 추가');go.type='button';go.onclick=()=>kwAddSheet();h.append(go);v.append(h);return}
   const ad=el('button','kw-add','+ 키워드 추가');ad.type='button';ad.onclick=()=>kwAddSheet();v.append(ad);ks.forEach(r=>v.append(kwCard(r)))}
 function renderRecords(){
@@ -3440,14 +3441,14 @@ function recordMenu(r){openAct(b=>{
   b.append(el('h3','',r.name));const box=el('div','set-box rm-box'),done=r.sent||r.done;
   const B=(l,fn)=>{const x=el('button','set-row');x.type='button';x.append(el('span','set-l',l));x.onclick=()=>{closeAct();fn()};box.append(x)};
   B(done?'수정하기':'이어서 쓰기',()=>{openRecord(r,false);if(done)goStep(0)});
-  if(r.place)B('사진 추가',()=>{openRecord(r,true);setTimeout(pickPhotos,400)});
+  if(r.place)B('사진/영상 추가',()=>{openRecord(r,true);setTimeout(pickPhotos,400)});
   if(r.place)B('현장 메모',()=>openQuickMemo(r.place));
   B('캠페인 정보',()=>campSheet(()=>renderView(),r.id,r.name));
   {const d0=(recState(r.id)||{}).drive;if(d0&&d0.at)B('프롬프트 복사',()=>copyPrompt(r.id))}
   if(done)B('다른 방법으로 보내기',()=>{openRecord(r,true);setTimeout(otherSend,400)});
   b.append(box);
   const dl=el('div','danger-link'),db=el('button','','기록 삭제');db.type='button';
-  db.onclick=async()=>{closeAct();if(await askConfirm(r.name+' 기록을 지울까요?','삭제',true,'질문 답, 현장 메모, 사진이 모두 지워져요.')){deleteRecord(r.id);renderView();toast('지웠어요')}};
+  db.onclick=async()=>{closeAct();if(await askConfirm(r.name+' 기록을 지울까요?','삭제',true,'질문 답, 현장 메모, 사진/영상이 모두 지워져요.')){deleteRecord(r.id);renderView();toast('지웠어요')}};
   dl.append(db);b.append(dl);
 })}
 
@@ -3741,7 +3742,7 @@ function renderMe(){
   const rpg=el('div','set-g');rpg.append(el('div','set-h','내 기록'),reportBox());
   v.append(hero,yr,rpg,
     group('글쓰기 설정',[row('내 블로그',getBlogs().length?getBlogs().map(x=>x.name).join(', '):'하나만 써요',()=>blogSheet()),row('체험단 플랫폼',dots,()=>platformSheet()),row('프롬프트',getSettings().promptTpl?'내 문구':'기본 문구',()=>promptSheet()),row('자주 가는 조합',gsN.length?gsN.slice(0,2).map(g=>g.name||groupName(g.with)).join(', ')+(gsN.length>2?' 외 '+(gsN.length-2):''):'저장해 두기',()=>profileSheet()),row('알림','다녀온 뒤 '+st.remindH+'시간 · 마감 '+(st.dueOff?'끔':'3일·1일 전'),()=>remindSheet()),row('마감 색','빨강 '+ddLab(dueRed())+' · 노랑 '+ddLab(dueYel()),()=>dueColorSheet())]),
-    canDrive()?group('저장·공유',[row('구글 드라이브',dOn?'연결됨':'연결 안 됨',()=>driveSheet(),{cls:dOn?'on':''}),dOn?row('전체 동기화','바뀐 것·빠진 사진 맞추기',()=>syncAll()):null,dOn&&wifiSetOk()?row('와이파이에서만 올리기',getSettings().wifiOnly?'켬':'끔',()=>wifiSheet(),{cls:getSettings().wifiOnly?'on':''}):null,dOn&&freeOk()?row('저장 공간 정리','드라이브에 저장된 사진 비우기',()=>storageSheet()):null,shareOk()?row('기록 공유',shareState(),()=>shareSheet()):null,dOn?row('백업·복원',lastBackup()?new Date(lastBackup()).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})+' 백업':'백업 전',()=>backupSheet()):null]):'',
+    canDrive()?group('저장·공유',[row('구글 드라이브',dOn?'연결됨':'연결 안 됨',()=>driveSheet(),{cls:dOn?'on':''}),dOn?row('전체 동기화','바뀐 것·빠진 사진/영상 맞추기',()=>syncAll()):null,dOn&&wifiSetOk()?row('와이파이에서만 올리기',getSettings().wifiOnly?'켬':'끔',()=>wifiSheet(),{cls:getSettings().wifiOnly?'on':''}):null,dOn&&freeOk()?row('저장 공간 정리','드라이브에 저장된 사진/영상 비우기',()=>storageSheet()):null,shareOk()?row('기록 공유',shareState(),()=>shareSheet()):null,dOn?row('백업·복원',lastBackup()?new Date(lastBackup()).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})+' 백업':'백업 전',()=>backupSheet()):null]):'',
     group('정보',[row('사용법','',()=>document.body.classList.add('sheet')),row('의견 보내기','',()=>feedback()),row('디스코드 커뮤니티','사용법·문의',()=>openCommunity()),IS_APP?row('앱 평가하기','',()=>rateApp()):null,row('개인정보처리방침','',()=>privacySheet()),ver?row('버전',ver,null,{noChev:true,cls:'static'}):null]),
     group('',[row('모든 데이터 지우기','',()=>deleteAllSheet(),{cls:'danger'})])
   );
@@ -3835,7 +3836,7 @@ function wifiSheet(){openAct(b=>{
 })}
 function driveSheet(){openAct(b=>{
   const on=driveLinked();
-  if(on)b.append(...hInfo('구글 드라이브',(getBlogs().length?'후기씨앗 / 블로그 / 년 월 / 일 가게이름':'후기씨앗 / 년 월 / 일 가게이름')+' 폴더에 기록 글·사진·가이드가 저장돼요'));else b.append(el('h3','','구글 드라이브'),el('div','e-tip','연결하면 가게별 폴더에 기록 글과 사진을 저장할 수 있어요'));
+  if(on)b.append(...hInfo('구글 드라이브',(getBlogs().length?'후기씨앗 / 블로그 / 년 월 / 일 가게이름':'후기씨앗 / 년 월 / 일 가게이름')+' 폴더에 기록 글, 사진/영상, 가이드가 저장돼요'));else b.append(el('h3','','구글 드라이브'),el('div','e-tip','연결하면 가게별 폴더에 기록 글과 사진/영상을 저장할 수 있어요'));
   const db=el('button','e-btn'+(on?'':' primary'),on?'연결 해제':'구글 드라이브 연결');db.type='button';
   db.onclick=()=>{closeAct();if(on){ChdNative.driveUnlink();toast('연결을 해제했어요');renderMe()}else ChdNative.driveConnect()};
   b.append(db);
@@ -4013,7 +4014,7 @@ function recRow(r){
   const done=r.sent||r.done;if(done&&getFav().has(String(r.id))){const f=el('span','fav');f.innerHTML=ICO_HEART;tx.querySelector('.nm').append(f)}
   row.append(thumbEl(r.place,'th'),tx);
   row.onclick=()=>placeSheet({rec:r}); /* 두 번 톡 하트는 뺐다: 한 번 눌러도 0.24초 기다리게 만들던 숨은 동작. 하트는 기록 카드에서 누른다 */
-  return swipeRow(row,[['사진','',()=>{usePhotoKey(r.place.id);loadPhotos();pickPhotos()}],['메모','acc',()=>voiceMemo(r.place)]]);
+  return swipeRow(row,[['사진/영상','',()=>{usePhotoKey(r.place.id);loadPhotos();pickPhotos()}],['메모','acc',()=>voiceMemo(r.place)]]);
 }
 const ICO_DOWN='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 13.586l4.95-4.95c.481-.422 1.233-.381 1.573.207c.235.407.139.868-.159 1.207l-5.657 5.657c-.204.179-.429.293-.707.293s-.503-.114-.707-.293L5.636 10.05c-.179-.204-.293-.429-.293-.707c0-.927 1.053-1.281 1.707-.707Z"/></svg>',ICO_HEART='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4.338c.675-.496 1.353-.915 2.169-1.142c3.612-1.003 6.877 1.873 7.639 5.271c1.045 4.656-2.47 8.475-6.084 10.828C14.94 19.805 12.957 21 12 21s-2.94-1.195-3.724-1.705c-3.614-2.353-7.129-6.172-6.084-10.828c.762-3.398 4.027-6.274 7.639-5.271c.816.227 1.494.646 2.169 1.142"/></svg>';
 /* ---------- 가게 정보 시트: 네이버 지도처럼 가게를 누르면 정보 + 상황별 동작 ---------- */
@@ -4108,7 +4109,7 @@ function recCard(b,rec,place,st){
   if(qm.length){const h=el('div','rc-h');h.append(el('b','',(place.product?'사용 일지 ':'현장 메모 ')+qm.length));b.append(h);
     const mm=el('div','rc-memo');qm.forEach(m=>{const r=el('div');r.append(el('span','',hhmm(m.t)),el('p','',m.text));mm.append(r)});b.append(mm)}
   /* 사진 한 줄 */
-  if(PHOTOS.length){const h=el('div','rc-h');h.append(el('b','','사진 '+PHOTOS.length+'장'+(saved&&up?' · 드라이브 '+up+'장':'')));b.append(h);
+  if(PHOTOS.length){const h=el('div','rc-h');h.append(el('b','','사진/영상 '+PHOTOS.length+'개'+(saved&&up?' · 드라이브 '+up+'개':'')));b.append(h);
     const pr=el('div','rc-ph');PHOTOS.forEach((p,i)=>{const d=el('button',(st.upPh||[]).includes(p.name)?'up':'');d.type='button';const im=document.createElement('img');im.src=p.thumb;im.alt='';im.loading='lazy';d.append(im);if(p.video)d.append(el('i','vb','▶'));d.onclick=()=>lightbox(i);pr.append(d)});b.append(pr)}
   /* 캠페인 정보 */
   {const ct=campText(f,id);const bx=el('div','ps-box rc-camp');const hd=el('div','ps-bh');hd.append('캠페인 정보');const ed=el('button','',ct?'수정':'추가');ed.type='button';hd.append(ed);bx.append(hd);
@@ -4120,7 +4121,7 @@ function recCard(b,rec,place,st){
   {const pv=visitsBefore(id,pidOf(place),visDay(rec)).pop();if(pv&&!inFlow())L('지난 방문 '+(mdDay(visDay(pv))||recDate(pv)),()=>placeSheet({rec:pv}))}
   if(canDrive())L('다른 방법으로 보내기',()=>{closeAct();openRecord(rec,true);setTimeout(otherSend,420)});
   const ad=place.product?'':(place.roadAddress||place.address);if(ad)L('주소 복사',()=>{if(IS_APP&&ChdNative.copyText)ChdNative.copyText(ad);else navigator.clipboard&&navigator.clipboard.writeText(ad);toast('주소를 복사했어요')});
-  L('기록 삭제',async()=>{if(!(await askConfirm(place.name+' 기록을 지울까요?','삭제',true,'질문 답, 현장 메모, 사진이 모두 지워져요.')))return;closeAct();localStorage.removeItem('chd-qm-'+id);deleteRecord(id);renderView();toast('지웠어요')},'del');
+  L('기록 삭제',async()=>{if(!(await askConfirm(place.name+' 기록을 지울까요?','삭제',true,'질문 답, 현장 메모, 사진/영상이 모두 지워져요.')))return;closeAct();localStorage.removeItem('chd-qm-'+id);deleteRecord(id);renderView();toast('지웠어요')},'del');
   b.append(lk);
 }
 function placeSheet(o){
@@ -4144,9 +4145,9 @@ function placeSheet(o){
     if(done){A('send','보내기',inRec(()=>sendAll()),true);A('copy','복사',inRec(()=>$('#btnCopy').click()));
       if(canDrive())A('drive','드라이브',inRec(()=>saveDrive()));else A('map','지도',()=>openMap(place));
       A('pen','수정',()=>{closeAct();openRecord(rec,false);setTimeout(()=>goStep(0),300)})}
-    else if(place.product){A('mic',rec?'사용 일지':'지금 메모',()=>voiceMemo(place),true);A('cam','사진',()=>{closeAct();pickPhotos()});A('map','상품 페이지',()=>{if(place.placeUrl)location.href=place.placeUrl});
+    else if(place.product){A('mic',rec?'사용 일지':'지금 메모',()=>voiceMemo(place),true);A('cam','사진/영상',()=>{closeAct();pickPhotos()});A('map','상품 페이지',()=>{if(place.placeUrl)location.href=place.placeUrl});
       if(rec)A('pen','이어서 쓰기',()=>{closeAct();openRecord(rec,false)});else A('pen','받았어요',()=>{closeAct();startFromPlan(plan)})}
-    else{A('mic','지금 메모',()=>voiceMemo(place),true);A('cam','사진',()=>{closeAct();pickPhotos()});A('map','지도',()=>openMap(place));
+    else{A('mic','지금 메모',()=>voiceMemo(place),true);A('cam','사진/영상',()=>{closeAct();pickPhotos()});A('map','지도',()=>openMap(place));
       if(rec)A('pen','이어서 쓰기',()=>{closeAct();openRecord(rec,false)});else if(place.phone)A('tel','전화',()=>{location.href='tel:'+place.phone.replace(/[^0-9+]/g,'')});else A('pen','기록 시작',()=>{closeAct();startFromPlan(plan)})}
     b.append(acts);
     if(plan){const bx=el('div','ps-box');const hd=el('div','ps-bh');hd.append(place.product?'받는 날 · 마감':'내 일정');const ed=el('button','','수정');ed.type='button';hd.append(ed);bx.append(hd);
@@ -4161,8 +4162,8 @@ function placeSheet(o){
       bx.onclick=()=>{closeAct();viewRecord(rec)};b.append(bx)}}
     if(done){const pb=el('div','ps-box ps-post'+(rec.posted?' on':''));pb.append(el('div','ps-bh',rec.posted?'블로그 발행 완료':'블로그에 올렸나요?'));const r2=el('div','ps-row');r2.append(rec.posted?'끝으로 옮겼어요':'올렸으면 눌러서 끝내기');pb.append(r2);pb.onclick=()=>postSheet(rec);b.append(pb)}
     const nq=getQM(place.id).length,np=PHOTOS.length;
-    if(nq||np){const bx=el('div','ps-box');const hd=el('div','ps-bh');hd.append(done?'사진 '+np+'장':(place.product?'사용 일지':'현장 기록'));if(np){const all=el('button','','전체 보기');all.type='button';all.onclick=e=>{e.stopPropagation();lightbox(0)};hd.append(all)}bx.append(hd);
-      if(!done){const s=el('div','ps-stats');s.append('메모 ',el('b','',String(nq)),'사진 ',el('b','',String(np)));bx.append(s)}
+    if(nq||np){const bx=el('div','ps-box');const hd=el('div','ps-bh');hd.append(done?'사진/영상 '+np+'개':(place.product?'사용 일지':'현장 기록'));if(np){const all=el('button','','전체 보기');all.type='button';all.onclick=e=>{e.stopPropagation();lightbox(0)};hd.append(all)}bx.append(hd);
+      if(!done){const s=el('div','ps-stats');s.append('메모 ',el('b','',String(nq)),'사진/영상 ',el('b','',String(np)));bx.append(s)}
       if(np){const g=el('div','ps-th');PHOTOS.slice(0,5).forEach((p,i)=>{const im=document.createElement('img');im.src=p.thumb;im.alt='';im.onclick=e=>{e.stopPropagation();lightbox(i)};g.append(im)});bx.append(g)}
       if(nq&&!done)bx.onclick=()=>openQuickMemo(place);b.append(bx)}
     const ad=place.product?'':(place.roadAddress||place.address);
@@ -4170,13 +4171,13 @@ function placeSheet(o){
     if(done&&st&&st.drive){const fd=st.f||{};const d=(fd.visitDate||'').split('-');if(d.length===3)b.append(el('div','ps-addr','드라이브: 후기씨앗 / '+(+d[0])+'년 '+(+d[1])+'월 / '+d[2]+' '+place.name))}
     if(plan){const go=el('button','e-btn primary ps-cta',place.product?'받았어요':'다녀왔어요');go.type='button';go.onclick=()=>{closeAct();startFromPlan(plan)};b.append(go)}
     const dz=el('div','danger-link');const dbn=el('button','',plan?'갈 곳에서 빼기':'기록 삭제');dbn.type='button';
-    dbn.onclick=()=>plan?confirmRemovePlan(plan):openAct(bb=>{bb.append(el('h3','',place.name+' 기록을 지울까요?'),el('div','e-tip','질문 답, 현장 메모, 사진이 모두 지워져요.'));
+    dbn.onclick=()=>plan?confirmRemovePlan(plan):openAct(bb=>{bb.append(el('h3','',place.name+' 기록을 지울까요?'),el('div','e-tip','질문 답, 현장 메모, 사진/영상이 모두 지워져요.'));
       const row=el('div','done-row');const no=el('button','e-btn primary','그대로 두기');no.type='button';no.onclick=closeAct;
       const yes=el('button','e-btn danger','지우기');yes.type='button';yes.onclick=()=>{closeAct();localStorage.removeItem('chd-qm-'+rec.id);deleteRecord(rec.id);renderView();toast('지웠어요')};row.append(no,yes);bb.append(row)});
     dz.append(dbn);b.append(dz);
   });
 }
-function confirmRemovePlan(p){openAct(bb=>{bb.append(el('h3','',p.place.name+'을(를) 뺄까요?'),el('div','e-tip','현장 메모와 사진은 지워지지 않아요.'));
+function confirmRemovePlan(p){openAct(bb=>{bb.append(el('h3','',p.place.name+'을(를) 뺄까요?'),el('div','e-tip','현장 메모와 사진/영상은 지워지지 않아요.'));
   const row=el('div','done-row');const no=el('button','e-btn primary','그대로 두기');no.type='button';no.onclick=closeAct;
   const yes=el('button','e-btn danger','빼기');yes.type='button';yes.onclick=()=>{const keep=JSON.parse(JSON.stringify(p));closeAct();removePlan(p.id);renderView();
     undoToast('갈 곳에서 뺐어요',()=>{addPlan(keep.place,{...keep,when:keep.when?new Date(keep.when):null});renderView();toast('되돌렸어요')})};
@@ -4219,7 +4220,7 @@ function planMenuOld(p){openAct(b=>{
   b.append(ch);
   /* 빼기는 실수로 누르지 않게 작은 글씨 + 한 번 더 확인 + 되돌리기 */
   const rm=el('div','danger-link');const rb=el('button','','갈 곳에서 빼기');rb.type='button';
-  rb.onclick=()=>openAct(bb=>{bb.append(el('h3','',p.place.name+'을(를) 뺄까요?'),el('div','e-tip','현장 메모와 사진은 지워지지 않아요.'));
+  rb.onclick=()=>openAct(bb=>{bb.append(el('h3','',p.place.name+'을(를) 뺄까요?'),el('div','e-tip','현장 메모와 사진/영상은 지워지지 않아요.'));
     const row=el('div','done-row');const no=el('button','e-btn primary','그대로 두기');no.type='button';no.onclick=closeAct;
     const yes=el('button','e-btn danger','빼기');yes.type='button';yes.onclick=()=>{const keep=JSON.parse(JSON.stringify(p));closeAct();removePlan(p.id);renderView();
       undoToast('갈 곳에서 뺐어요',()=>{addPlan(keep.place,{...keep,when:keep.when?new Date(keep.when):null});renderView();toast('되돌렸어요')})};
@@ -4526,7 +4527,7 @@ function copyPrompt(id){const t=writerPrompt(id);if(!t)return;
   try{if(IS_APP&&ChdNative.copyText)ChdNative.copyText(t);else navigator.clipboard&&navigator.clipboard.writeText(t)}catch(e){}
   undoToast('프롬프트를 복사했어요',()=>{try{if(IS_APP&&ChdNative.shareText)ChdNative.shareText(t);else if(navigator.share)navigator.share({text:t}).catch(()=>{})}catch(e){}},'보내기')}
 /* 완성 화면의 "다른 방법으로 보내기": 드라이브 대신 카톡·메일·AI 앱으로 넘기거나 MD만 복사 */
-function otherSend(){openAct(b=>{b.append(...hInfo('다른 방법으로 보내기','기록 글과 사진을 카톡·메일·AI 앱으로 한 번에 보내거나, 기록 글만 복사해요.'));
+function otherSend(){openAct(b=>{b.append(...hInfo('다른 방법으로 보내기','기록 글과 사진/영상을 카톡·메일·AI 앱으로 한 번에 보내거나, 기록 글만 복사해요.'));
   const ch=el('div','e-choices');
   const s1=el('button','e-btn primary','보내기');s1.type='button';s1.onclick=()=>{closeAct();sendAll()};
   const s2=el('button','e-btn','복사하기');s2.type='button';s2.onclick=()=>{closeAct();$('#btnCopy').click()};
@@ -4539,9 +4540,9 @@ function openRecView(){openAct(b=>{
   b.append(el('h3','',V('biz')||(PLACE&&PLACE.name)||'기록'));if(sub)b.append(el('div','e-tip',sub));
   b.append(campLine(openRecView));
   if(PHOTOS.length){const g=el('div','rv-grid');PHOTOS.forEach((p,i)=>{const t=el('button','rv-ph');t.type='button';t.dataset.n=p.name;const im=document.createElement('img');im.loading='lazy';im.src=p.thumb;im.alt='';t.append(im);const ub=upBadge(p);if(ub)t.append(ub);if(p.video)t.append(el('i','vb','▶ 영상'));t.onclick=()=>lightbox(i);g.append(t)});
-    const ad=el('button','rv-ph add','+');ad.type='button';ad.setAttribute('aria-label','사진 추가');ad.onclick=()=>{closeAct();pickPhotos()};g.append(ad);b.append(g);
-    if(PHOTOS.length>4)b.append(el('div','rv-cnt','사진 '+PHOTOS.length+'장 · 옆으로 밀어 보기'))}
-  else{const ad=el('button','e-btn','+ 사진 넣기');ad.type='button';ad.onclick=()=>{closeAct();pickPhotos()};b.append(ad)}
+    const ad=el('button','rv-ph add','+');ad.type='button';ad.setAttribute('aria-label','사진/영상 추가');ad.onclick=()=>{closeAct();pickPhotos()};g.append(ad);b.append(g);
+    if(PHOTOS.length>4)b.append(el('div','rv-cnt','사진/영상 '+PHOTOS.length+'개 · 옆으로 밀어 보기'))}
+  else{const ad=el('button','e-btn','+ 사진/영상 넣기');ad.type='button';ad.onclick=()=>{closeAct();pickPhotos()};b.append(ad)}
   const qm=PLACE?getQM(PLACE.id):[];
   const v=el('div','md-view');{const rtb=rateTable(S.rate);if(rtb)v.append(el('h4','','평가'),rtb);v.insertAdjacentHTML('beforeend',mdToHtml(stripRate(recBody().replace(/^## 내 경험\n*/,'').replace(/(^|\n)### 사진\n(?:- .*\n?)*\n?/,'$1'))))}b.append(v);
   /* 완성 화면과 같은 순서: 드라이브 저장이 먼저, 저장한 뒤엔 프롬프트 복사. 보내기·복사하기는 "다른 방법으로 보내기" 안에 */
@@ -4594,13 +4595,13 @@ function freeTargets(scope){const out=[];const now=Date.now();
     const names=[...up].filter(n=>files[n]&&!fd.has(n));const bytes=names.reduce((x,n)=>x+files[n],0);if(names.length)out.push({id:r.id,name:r.name,names,bytes})});
   return out}
 function storageSheet(scope){scope=scope||'posted';openAct(b=>{
-  b.append(...hInfo('저장 공간 정리',['드라이브에 저장된(초록 체크) 사진·영상의 앱 사본만 작은 미리보기로 바꿔요.','정리한 사진은 크게 볼 때 "드라이브에서 원본 보기"로 열려요. 공유하기로 보낼 땐 작은 사진이 가요.']),el('p','','갤러리 원본과 드라이브는 그대로예요.'));
+  b.append(...hInfo('저장 공간 정리',['드라이브에 저장된(초록 체크) 사진/영상의 앱 사본만 작은 미리보기로 바꿔요.','정리한 사진은 크게 볼 때 "드라이브에서 원본 보기"로 열려요. 공유하기로 보낼 땐 작은 사진이 가요.']),el('p','','갤러리 원본과 드라이브는 그대로예요.'));
   let total=0;allRecs().forEach(r=>{try{total+=+(JSON.parse(ChdNative.photoSizes(String(r.id))||'{}').total||0)}catch(e){}});
-  b.append(el('div','e-tip','지금 앱 사진·영상 '+fmtB(total)));
+  b.append(el('div','e-tip','지금 앱 사진/영상 '+fmtB(total)));
   const opts=[['posted','발행 끝난 기록'],['old','30일 지난 기록'],['all','드라이브에 저장된 전부']];
   b.append(eChips(opts.map(o=>o[1]),t=>opts.find(o=>o[0]===scope)[1]===t,t=>storageSheet(opts.find(o=>o[1]===t)[0])));
   const tg=freeTargets(scope),gain=tg.reduce((x,t)=>x+t.bytes,0),np=tg.reduce((x,t)=>x+t.names.length,0);
-  b.append(el('div','sub-h',tg.length?'기록 '+tg.length+'건 · 사진·영상 '+np+'개 · 약 '+fmtB(gain)+' 비워져요':'정리할 사진이 없어요'));
+  b.append(el('div','sub-h',tg.length?'기록 '+tg.length+'건 · 사진/영상 '+np+'개 · 약 '+fmtB(gain)+' 비워져요':'정리할 사진/영상이 없어요'));
   if(tg.length){const go=el('button','e-btn primary','정리하기');go.type='button';go.onclick=async()=>{if(!(await askConfirm('앱 사본 '+np+'개를 작은 미리보기로 바꿀까요?','정리하기',false,'크게 볼 땐 드라이브에서 열어요. 갤러리 원본은 그대로예요.')))return;let sv=0;tg.forEach(t=>{try{sv+=+ChdNative.freePhotos(String(t.id),JSON.stringify(t.names))||0}catch(e){}});closeAct();toast(fmtB(sv)+' 비웠어요');try{loadPhotos()}catch(e){}};b.append(go)}
 
 })}
@@ -4677,7 +4678,7 @@ function backupSheet(){openAct(b=>{
 })}
 /* ---------- 모든 데이터 지우기 ---------- */
 function deleteAllSheet(){openAct(b=>{
-  b.append(el('h3','','모든 데이터를 지울까요?'),el('div','e-tip','이 폰의 기록, 현장 메모, 사진, 갈 곳, 설정이 모두 지워지고 되돌릴 수 없어요. 구글 드라이브에 저장한 파일은 그대로 남아요.'));
+  b.append(el('h3','','모든 데이터를 지울까요?'),el('div','e-tip','이 폰의 기록, 현장 메모, 사진/영상, 갈 곳, 설정이 모두 지워지고 되돌릴 수 없어요. 구글 드라이브에 저장한 파일은 그대로 남아요.'));
   const inp=document.createElement('input');inp.type='text';inp.placeholder='지우려면 "삭제"라고 입력';
   const row=el('div','done-row');const no=el('button','e-btn primary','취소');no.type='button';no.onclick=closeAct;
   const yes=el('button','e-btn danger','모두 지우기');yes.type='button';yes.onclick=()=>{if(inp.value.trim()!=='삭제'){shake(inp);toast('"삭제"라고 입력해 주세요');inp.focus();return}
@@ -4704,20 +4705,20 @@ function checkCrash(){if(!(IS_APP&&ChdNative.lastCrash))return;let c='';try{c=Ch
   setTimeout(()=>openAct(b=>{b.append(el('h3','','지난번에 앱이 멈췄어요'),el('div','e-tip','오류 내용을 보내주시면 고칠게요. 개인 기록은 들어가지 않아요.'));
     const row=el('div','done-row');const y=el('button','e-btn primary','오류 보내기');y.type='button';y.onclick=()=>{closeAct();mailTo('[후기씨앗] 오류 보고','버전 '+appVer()+'\n\n'+c)};const n=el('button','e-btn','괜찮아요');n.type='button';n.onclick=closeAct;row.append(y,n);b.append(row)}),900)}
 /* ---------- 갤러리에서 공유받은 사진: 어느 캠페인 사진인지 고르기 (쓰던 화면은 떠나지 않는다) ---------- */
-function incDrop(say){if(!INC_N)return;INC_N=0;INC_UP=false;try{ChdNative.dropShared()}catch(e){}if(say)toast('사진을 넣지 않았어요')}
+function incDrop(say){if(!INC_N)return;INC_N=0;INC_UP=false;try{ChdNative.dropShared()}catch(e){}if(say)toast('사진/영상을 넣지 않았어요')}
 function incReshow(){if(!INC_N||INC_UP||document.body.classList.contains('act'))return;let n=INC_N;try{if(ChdNative.incomingPhotoCount)n=+ChdNative.incomingPhotoCount()||0}catch(e){}if(!n){INC_N=0;return}showIncoming(n)}
 function showIncoming(n){
   INC_N=n;INC_KEEP=true;
   try{openAct(b=>{
-    b.append(el('h3','','사진 '+n+'장을 어디에 넣을까요?'));
+    b.append(el('h3','','사진/영상 '+n+'개를 어디에 넣을까요?'));
     const G=placeGroups();
     if(!(G.cur.length+G.write.length+G.kw.length+G.post.length+G.plan.length+G.end.length))b.append(el('div','e-tip','캠페인을 추가하거나 새 키워드를 만들어 넣을 수 있어요'));
     const no=el('button','e-btn ghost','넣지 않기');no.type='button';no.onclick=()=>{incDrop(false);closeAct()};
     const put=p=>{
       INC_N=0;INC_UP=false;let k=0;try{k=+ChdNative.importShared(String(p.id))||0}catch(e){}
       closeAct();
-      if(!k){toast('사진을 넣지 못했어요. 다시 보내 주세요');return}
-      buzz(12);toast(p.name+'에 사진 '+k+'장을 넣었어요');
+      if(!k){toast('사진/영상을 넣지 못했어요. 다시 보내 주세요');return}
+      buzz(12);toast(p.name+'에 사진/영상 '+k+'개를 넣었어요');
       if(isKwP(p))kwTouch(p.id);
       if(PLACE&&String(PLACE.id)===String(p.id)){loadPhotos();refreshPhotoViews()}else if(!inFlow()){try{renderView()}catch(e){}}
     };
