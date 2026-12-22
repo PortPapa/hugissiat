@@ -2001,6 +2001,11 @@ function driveKeyOf(id){
     PLACE=pl;KEY='chd-memo-v2-'+id;S=load();if(!S)return null;const bf=driveBase();return {key:(bf?bf.id:'')+'|'+drivePath().join('/'),saved:false}
   }catch(e){return null}finally{S=sv.S;PLACE=sv.PLACE;KEY=sv.KEY}
 }
+/* 드라이브에 올렸는데 이 폰에는 없는 사진이 있는지. 새 폰에서 복원하면 영상은 백업에 없어서 폰에 없는데, 그대로 맞추면 드라이브의 영상이 '앱에서 뺀 사진'으로 보여 휴지통으로 간다.
+   이런 기록은 정리(mirror)를 시키지 않는다. 앱에서 직접 뺀 사진은 photoGone이 그 파일만 따로 보낸다 */
+function driveHold(rid,d){if(d.hold)return true;try{const has=new Set(JSON.parse(ChdNative.photoNames(rid)||'[]'));return Object.keys(d.files||{}).some(n=>!has.has(n))}catch(e){return false}}
+/* 복원한 기록에는 표시를 남긴다 */
+const holdIn=(k,v)=>{if(!k.startsWith('chd-memo-v2-'))return v;try{const st=JSON.parse(v);if(!st||!st.drive)return v;st.drive.hold=1;return JSON.stringify(st)}catch(e){return v}};
 function jobFor(rid,mirror){
   rid=String(rid);const isCur=!!(S&&PLACE&&String(PLACE.id)===rid);const sv={S,PLACE,PHOTOS,KEY};
   try{
@@ -2016,8 +2021,10 @@ function jobFor(rid,mirror){
     }
     const md=buildMD(prefix),name=(V('biz')||PLACE.name||'').trim(),gt=guideText(rid);
     const sig=hashStr([md.replace(/^사용 기간:.*$/m,''),base+path.join('/'),PHOTOS.map(p=>p.name).join(','),gt].join('|'));
-    const job={path:base?path.slice(1):path,show:path,base,mdName:prefix+'.md',md,key:rid,rid,name,prefix,guideKey:rid,guideText:gt,folderId:d0.folder||folderFromUrl(d0.url),files:d0.files||{},mirror:!!mirror,t0:Date.now(),sig};
+    const hold=driveHold(rid,d0);
+    const job={path:base?path.slice(1):path,show:path,base,mdName:prefix+'.md',md,key:rid,rid,name,prefix,guideKey:rid,guideText:gt,folderId:d0.folder||folderFromUrl(d0.url),files:d0.files||{},mirror:!!mirror&&!hold,t0:Date.now(),sig};
     if(!base)delete job.base;
+    if(hold)job.hold=1;
     if(isKwP(PLACE)){const nm=kwNames(rid,prefix);if(nm)job.names=nm}
     return {job,name,sig,photos:PHOTOS.length,blogMissing:getBlogs().length>1&&!S.f.blog,synced:!!d0.at&&d0.sig===sig&&Object.keys(d0.files||{}).length>=PHOTOS.length,saved:!!d0.at};
   }finally{if(!isCur){S=sv.S;PLACE=sv.PLACE;PHOTOS=sv.PHOTOS;KEY=sv.KEY}}
@@ -2062,7 +2069,7 @@ function syncAll(){
 function markDrive(rid,o,job){
   recPatch(rid||curRid(),st=>{const d=st.drive||{};const t0=job&&job.t0||0;
     const files=o.files&&Object.keys(o.files).length?o.files:(d.files||{});
-    st.drive={...d,at:Date.now(),url:o.url||d.url||'',folder:o.folder||d.folder||folderFromUrl(o.url),files,path:(job&&job.show)||o.path||(job&&job.path)||d.path,base:job?(job.base||''):(d.base||''),prefix:(job&&job.prefix)||d.prefix,
+    st.drive={...d,...(job&&job.hold?{hold:1}:{}),at:Date.now(),url:o.url||d.url||'',folder:o.folder||d.folder||folderFromUrl(o.url),files,path:(job&&job.show)||o.path||(job&&job.path)||d.path,base:job?(job.base||''):(d.base||''),prefix:(job&&job.prefix)||d.prefix,
       sig:job&&(!t0||(st.updated||0)<=t0+800)?job.sig:''}; // 올리는 동안 또 고쳤으면 다음에 다시 맞춘다
     st.upPh=Object.keys(files)});
 }
@@ -4618,7 +4625,7 @@ window.chdBackup=s=>{let o={};try{o=JSON.parse(s)}catch(e){}
   if(o.op==='backup'){if(o.ok){localStorage.setItem('chd-backup-at',String(o.at||Date.now()));if(TAB==='me')renderMe();if(card)dpEnd(true,'백업했어요'+(o.photos?' · 사진 '+o.photos+'장':''))}else if(card)dpEnd(false,o.error||'백업하지 못했어요');return}
   if(o.op==='restore'){if(!o.ok){if(card)dpEnd(false,o.error||'복원하지 못했어요');else toast(o.error||'복원하지 못했어요');return}
     try{const b=JSON.parse(o.data);const keep=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('chd-'))keep.push(k)}keep.forEach(k=>localStorage.removeItem(k));
-      Object.entries(b.data||{}).forEach(([k,v])=>localStorage.setItem(k,v));localStorage.setItem('chd-onboard','1');const m='복원했어요'+(o.photos?' · 사진 '+o.photos+'장':'');if(card)dpEnd(true,m);else toast(m);setTimeout(()=>location.reload(),1200)}catch(e){toast('백업 파일을 읽지 못했어요')}}
+      Object.entries(b.data||{}).forEach(([k,v])=>localStorage.setItem(k,holdIn(k,v)));localStorage.setItem('chd-onboard','1');const m='복원했어요'+(o.photos?' · 사진 '+o.photos+'장':'');if(card)dpEnd(true,m);else toast(m);setTimeout(()=>location.reload(),1200)}catch(e){toast('백업 파일을 읽지 못했어요')}}
 };
 /* 앱을 내려놓을 때(백그라운드) 하루 한 번 조용히 자동 백업 */
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&driveLinked()&&Date.now()-lastBackup()>12*3600e3)runBackup(true)});
