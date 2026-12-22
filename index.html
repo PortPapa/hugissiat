@@ -3213,7 +3213,7 @@ let REC_F={st:'all',pf:''};
 const KWQ=[['why','왜 찾았나요','예: 차로 어린이집에 다니게 돼서'],['how','어땠나요','예: 360도로 돌아가서 태우기 편했어요'],['bad','아쉬웠던 점은요','예: 무거워서 차를 바꿔 달기 힘들어요'],['tip','다른 분께 한마디','예: 사기 전에 우리 차에 먼저 달아 보세요']];
 const kwClean=s=>String(s||'').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim();
 const kwQN=st=>KWQ.filter(([k])=>String(((st&&st.kwq)||{})[k]||'').trim()).length;
-/* 찍은 날짜로 파일 이름을 붙이는 앱(0.9.29~) */
+/* 사진 이름을 정해 줄 수 있고 찍은 날을 아는 앱(0.9.29~) */
 const kwNative=()=>{try{return IS_APP&&!!ChdNative.photoDates&&verGte(ChdNative.version&&ChdNative.version(),'0.9.29')}catch(e){return false}};
 function getKws(){return allRecs().filter(r=>isKwP(r.place))}
 function kwSame(name,blog,skip){const n=norm(name).toLowerCase(),many=getBlogs().length>1;return getKws().find(r=>String(r.id)!==String(skip||'')&&norm(r.name).toLowerCase()===n&&(!many||!r.blog||!blog||r.blog===blog))}
@@ -3229,8 +3229,11 @@ function kwDates(rid,st){const o={...((st&&st.phTaken)||{})};try{if(kwNative())O
   Object.keys(o).forEach(k=>{if(!/^20\d\d-\d\d-\d\d$/.test(String(o[k]||'')))delete o[k]});return o}
 function kwDatesIn(){if(!isKwP(PLACE)||!S)return;const d=kwDates(curRid(),S),keep={};PHOTOS.forEach(p=>{if(d[p.name])keep[p.name]=d[p.name]});
   if(JSON.stringify(keep)!==JSON.stringify(S.phTaken||{})){S.phTaken=keep;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}}
-const kwPhotoName=(n,pfx,d)=>(d&&d[n]?d[n]+' ':'')+pfx+' '+n;
-function kwNames(rid,pfx){if(!kwNative())return null;const d=kwDates(rid,S),o={};let k=0;PHOTOS.forEach(p=>{if(d[p.name]){o[p.name]=d[p.name]+' '+pfx+' '+p.name.replace(/\.[^.]+$/,'');k++}});return k?o:null}
+/* 드라이브에 올라가는 이름: '01 2025-09-14 카시트', 찍은 날을 모르면 '02 카시트'. 번호가 앞이라 드라이브에서도 앱에 놓은 순서대로 보인다.
+   d가 없으면 이름을 정해 줄 수 없는 예전 앱(0.9.28까지)이라 '카시트 01' */
+const kwStem=(n,pfx,d)=>{const no=n.replace(/\.[^.]*$/,'');return d?no+' '+(d[n]?d[n]+' ':'')+pfx:pfx+' '+no};
+const kwPhotoName=(n,pfx,d)=>kwStem(n,pfx,d)+(n.match(/\.[^.]*$/)||[''])[0];
+function kwNames(rid,pfx){if(!kwNative())return null;const d=kwDates(rid,S),o={};PHOTOS.forEach(p=>{o[p.name]=kwStem(p.name,pfx,d)});return o}
 /* 날짜별 묶음: 메모와 찍은 날을 아는 사진. 최근 날이 위 */
 function kwDays(id,dates){const m={},G=d=>m[d]=m[d]||{d,memos:[],photos:[]};
   getQM(id).forEach((x,i)=>{const t=new Date(x.t);if(!isNaN(t))G(ymd(t)).memos.push({...x,i})});
@@ -3239,7 +3242,7 @@ function kwDays(id,dates){const m={},G=d=>m[d]=m[d]||{d,memos:[],photos:[]};
 function kwDayLbl(k){const [y,m,d]=k.split('-').map(Number),now=new Date();if(k===ymd(now))return '오늘';if(k===ymd(new Date(now-864e5)))return '어제';
   return (y===now.getFullYear()?'':y+'년 ')+m+'월 '+d+'일 ('+WD[new Date(y,m-1,d).getDay()]+')'}
 /** 키워드 기록 글(MD): 내 경험 → 날짜별 기록 → 사진 */
-function kwMD(pfx){const q=S.kwq||{},bl=curBlog(),fb=pfx||kwClean(PLACE.name),d=kwNative()?kwDates(curRid(),S):{},nm=p=>kwPhotoName(p.name,fb,d);
+function kwMD(pfx){const q=S.kwq||{},bl=curBlog(),fb=pfx||kwClean(PLACE.name),d=kwNative()?kwDates(curRid(),S):null,nm=p=>kwPhotoName(p.name,fb,d);
   const out=['---','키워드: '+yamlQ(PLACE.name)];if(bl)out.push('블로그: '+yamlQ(bl));out.push('---','','# '+PLACE.name,'');
   const qs=KWQ.filter(([k])=>String(q[k]||'').trim());if(qs.length){out.push('## 내 경험','');qs.forEach(([k,l])=>out.push('### '+l,String(q[k]).trim(),''))}
   const days=kwDays(curRid(),d);if(days.length){out.push('## 날짜별 기록','');days.slice().reverse().forEach(x=>{out.push('### '+x.d);x.memos.forEach(m=>out.push('- '+String(m.text).replace(/\s*\n\s*/g,' ')));if(x.photos.length)out.push('- 사진: '+x.photos.map(z=>nm(z.p)).join(', '));out.push('')})}
