@@ -954,6 +954,13 @@ function placeFromHtml(id,finalUrl,html){
 const PROD_RE=/https?:\/\/(?:m\.)?(?:smartstore\.naver\.com|brand\.naver\.com|shopping\.naver\.com|(?:www\.|m\.|link\.)?coupang\.com|coupa\.ng)\/[^\s]*/;
 /* 가게나 제품일 수 있는 네이버 주소: 지도·플레이스·쇼핑. 블로그·카페 글, 브랜드커넥트, 신청서 같은 주소는 가게가 아니다 */
 const SHOP_RE=/https:\/\/(?:[\w-]+\.)*(?:map|place|shopping)\.naver\.com[\/?][^\s]*/;
+const SHORT_RE=/^https:\/\/naver\.me\//;
+/* 지도 주소에 들어 있는 가게 번호 */
+const placeNo=u=>(u.match(/[?&]pinId=(\d+)/)||u.match(/place\/(\d+)/)||u.match(/\/(\d{5,})(?:[/?#]|$)/)||[])[1]||'';
+/* 열면 가게나 제품이 나오는 주소. 가게를 고르지 않은 지도(검색·길찾기)는 아니다 */
+const isShop=u=>PROD_RE.test(u)||(/^https:\/\/(?:[\w-]+\.)*(?:map|place)\.naver\.com[\/?]/.test(u)&&!!placeNo(u));
+/* 가게와 상관없는 네이버 주소: 블로그·카페 글, 브랜드커넥트, 신청서 */
+const otherNaver=u=>/\.naver\.com[\/?]/.test(u)&&!SHOP_RE.test(u)&&!PROD_RE.test(u);
 const KINDS=['뷰티','식품','생활','육아','디지털','패션'];
 function guessKind(path){const c=String(path||'');if(/출산|육아|유아|아동|완구|기저귀|분유/.test(c))return'육아';if(/화장품|미용|뷰티|스킨|메이크업|헤어|바디/.test(c))return'뷰티';if(/식품|건강|음료|간식|과자|커피|차|농산|축산|수산|반찬/.test(c))return'식품';
   if(/디지털|가전|컴퓨터|휴대폰|모바일|음향|카메라|게임/.test(c))return'디지털';if(/패션|의류|잡화|신발|가방|주얼리|시계|언더웨어/.test(c))return'패션';return'생활'}
@@ -1110,8 +1117,8 @@ async function fetchPlace(input){
     let host='';try{host=new URL(m[0]).hostname}catch(x){}
     if(!/(^|\.)naver\.(me|com)$/.test(host))throw linkErr('네이버 지도/플레이스 링크가 아니에요');
     let fu=m[0];if(host==='naver.me'){fu=(await nativeGet(m[0])).url||'';
-      if(/\.naver\.com[\/?]/.test(fu)&&!SHOP_RE.test(fu)&&!PROD_RE.test(fu))throw Object.assign(linkErr('가게(플레이스) 링크가 아닌 것 같아요'),{other:true})}   // 블로그 글·브랜드커넥트 등으로 이어지는 짧은 주소
-    const mm=fu.match(/[?&]pinId=(\d+)/)||fu.match(/place\/(\d+)/)||fu.match(/\/(\d{5,})(?:[/?#]|$)/);if(!mm)throw linkErr('가게(플레이스) 링크가 아닌 것 같아요');id=mm[1];
+      if(otherNaver(fu))throw Object.assign(linkErr('가게(플레이스) 링크가 아닌 것 같아요'),{other:true})}   // 블로그 글·브랜드커넥트 등으로 이어지는 짧은 주소
+    id=placeNo(fu);if(!id)throw linkErr('가게(플레이스) 링크가 아닌 것 같아요');
   }
   const r=await nativeGet(`https://m.place.naver.com/place/${id}/home`);
   const d=placeFromHtml(id,r.url,r.body||'');if(!d||!d.name)throw new Error('가게 정보를 못 가져왔어요');return d;
@@ -2722,23 +2729,39 @@ const usedLinks=()=>{try{return (localStorage.getItem('chd-link-used')||'').spli
 const linkUsed=t=>{const u=linkIn(t);return !!u&&usedLinks().includes(u)};
 function useLink(t){const u=linkIn(t);if(!u)return;try{localStorage.setItem('chd-link-used',[u,...usedLinks().filter(x=>x!==u)].slice(0,30).join('\n'))}catch(e){}}
 try{if(localStorage.getItem('chd-link-used')===null)localStorage.setItem('chd-link-used',localStorage.getItem('chd-clip-used')||'')}catch(e){}   // 이 목록이 생기기 전에 자동으로 읽은 링크도 쓴 것으로 친다
-/* 앱: 네이버 지도에서 "링크 복사" 후 앱을 열면 클립보드 링크로 자동 시작. 같은 링크는 한 번만 */
+/* 앱: 네이버 지도에서 "링크 복사" 후 앱을 열면 클립보드 링크로 자동 시작. 같은 링크는 한 번만. 아직 안 연 링크가 있으면 그 주소를 돌려준다 */
 function clipLink(){
   if(!(IS_APP&&ChdNative.readClipboard))return '';
   let clip='';try{clip=String(ChdNative.readClipboard()||'')}catch(e){}
   const m=clip.match(/https:\/\/(naver\.me\/[\w-]+|(?:[\w-]+\.)*naver\.com\/[^\s]*place[^\s]*)/)||clip.match(PROD_RE);
-  if(!m)return '';
+  const u=m?shopLink(clip):'';if(!u||!(SHORT_RE.test(u)||isShop(u)))return '';
   let used='';try{used=localStorage.getItem('chd-clip-used')||''}catch(e){}
-  if(used===m[0]||linkUsed(clip))return '';
-  try{localStorage.setItem('chd-clip-used',m[0])}catch(e){}
-  return clip.trim();
+  return used===m[0]||used===u||linkUsed(clip)||linkUsed(u)?'':u;
+}
+const clipDone=u=>{try{localStorage.setItem('chd-clip-used',u)}catch(e){}};
+/* 복사해 둔 링크를 자동으로 연다. 창을 띄웠으면 true.
+   짧은 주소(naver.me)는 어디로 이어지는지 먼저 조용히 알아보고 가게·제품일 때만 창을 띄운다. 블로그 글·브랜드커넥트·신청서로 이어지면 아무것도 띄우지 않고 다음부터 건너뛴다 */
+let AUTO_U='';
+async function autoLink(u){
+  if(AUTO_U===u)return false;AUTO_U=u;let to='';
+  if(SHORT_RE.test(u)){
+    const t0=Date.now(),f0=document.activeElement;let off=false;
+    try{const o=await nativeGet(u);to=o.url||'';off=SHORT_RE.test(to)&&o.status!==404}catch(e){off=!/네이버 밖/.test(e.message)}
+    if(AUTO_U!==u)return false;AUTO_U='';   // 그사이 다른 링크를 복사했다
+    if(off)return false;                     // 인터넷이 안 되거나 네이버가 잠깐 멈췄으면 그대로 두고 다음에 다시 본다
+    if(!isShop(to)){clipDone(u);if(otherNaver(to))useLink(u);return false}
+    /* 그사이 다른 창을 열었거나 녹음·입력을 시작했거나 너무 오래 걸렸으면 끼어들지 않고 다음에 다시 본다 */
+    const f=document.activeElement,typing=f!==f0&&!!f&&/^(INPUT|TEXTAREA)$/.test(f.tagName);
+    if(linkUsed(u)||INC_N||VOICE||typing||document.body.classList.contains('act')||Date.now()-t0>8000)return false;
+  }
+  AUTO_U='';clipDone(u);toast('복사해 둔 링크로 가져올게요.');window.chdIncoming(u,to);return true;
 }
 window.chdFocus=()=>{if(!S)return;if(INC_N||document.body.classList.contains('act'))return; // 창이 떠 있을 땐 끼어들지 않는다(링크는 쓰지 않은 채로 두고 다음에 본다)
-  const c=clipLink();if(c){toast('복사해 둔 링크로 가져올게요.');window.chdIncoming(c)}};
+  const c=clipLink();if(c)autoLink(c)};
 /* 앱: 네이버 지도 → 공유로 들어온 텍스트. 쓰는 중이면 쓰던 기록 위에 창만 띄운다(창이 닫히면 쓰던 질문 그대로) */
-window.chdIncoming=t=>{
+window.chdIncoming=(t,url)=>{
   t=String(t||'');if(!t.trim())return;
-  clearOverlays();if(!inFlow())goHome();fetchAndChoose(t);
+  clearOverlays();if(!inFlow())goHome();fetchAndChoose(t,false,url);
 };
 $('#btnMode').onclick=()=>setMode(S.mode==='easy'?'full':'easy');
 
@@ -4210,12 +4233,13 @@ function undoToast(msg,fn,label){const t=$('#toast');t.innerHTML='';t.append(msg
 /* ---------- 아래 떠 있는 바: 검색 · 링크 붙여넣기 · 추가 ---------- */
 let FETCH_TOK=0;
 /* plus: + 버튼으로 연 것. 사용자가 고른 링크가 아니라 복사돼 있던 것이라, 가게가 아닌 주소였으면 안내 없이 빈 창을 띄우고 다음부터 건너뛴다 */
-async function fetchAndChoose(text,plus){
+/* url: 짧은 주소가 이어지는 곳을 이미 알아봤으면(자동 읽기) 그 주소로 바로 가져온다 */
+async function fetchAndChoose(text,plus,url){
   const tok=String(++FETCH_TOK);
   openAct(b=>{b.dataset.fetch=tok;b.append(el('h3','','캠페인 추가'),skel())});
   /* 가져오는 사이에 다른 창(사진 넣기, 새로 들어온 링크)이 떴으면 이 결과는 띄우지 않는다 */
   const gone=()=>document.body.classList.contains('act')&&$('#actBody').dataset.fetch!==tok;
-  try{const d=await fetchPlace(text);if(gone())return;useLink(text);closeAct();afterFetch(d)}catch(e){if(gone())return;if(plus&&e&&e.other){useLink(text);pasteSheet('');return}toast(e.message||String(e));pasteSheet(text)}
+  try{const d=await fetchPlace(url||text);if(gone())return;useLink(text);closeAct();afterFetch(d)}catch(e){if(gone())return;if(plus&&e&&e.other){useLink(text);pasteSheet('');return}toast(e.message||String(e));pasteSheet(text)}
 }
 function pasteSheet(prefill){openAct(b=>{
   const inp=document.createElement('input');inp.type='text';inp.placeholder='네이버 지도 · 스마트스토어 · 쿠팡 링크';inp.autocomplete='off';inp.value=prefill||'';
@@ -4731,7 +4755,8 @@ async function boot(){
   }
   const planId=IS_APP&&ChdNative.takePlan?ChdNative.takePlan():'';
   let incN=0;try{incN=IS_APP&&ChdNative.incomingPhotoCount?(+ChdNative.incomingPhotoCount()||0):0}catch(e){}
-  const incoming=planId?'':((IS_APP&&ChdNative.takeIncoming?ChdNative.takeIncoming():'')||(incN?'':clipLink()));   // 공유받은 사진이 있으면 복사해 둔 링크는 나중에
+  const incoming=planId?'':((IS_APP&&ChdNative.takeIncoming?ChdNative.takeIncoming():'')||'');
+  const clip=planId||incoming||incN?'':clipLink();   // 공유받은 사진이 있으면 복사해 둔 링크는 나중에
   /* 앱을 다시 열면 첫 화면부터. 쓰던 가게는 "이어서 쓰기" 버튼으로 */
   if(!PLACE&&!h&&!incoming){try{RESUME=sanitize(JSON.parse(localStorage.getItem(LAST_KEY)||'null'))}catch(e){}}
   PLACE=sanitize(PLACE);
@@ -4747,10 +4772,12 @@ async function boot(){
   syncWidget();
   window.chdBooted=1;
   if(planId){setMode('easy');window.chdOpenPlan(planId);return}
-  if(act){setMode('easy');window.chdAction(act);return}
+  if(act){if(clip)clipDone(clip);setMode('easy');window.chdAction(act);return}   // 위젯·바로가기로 켰으면 그 일부터. 복사해 둔 링크는 + 로 연다
   if(incoming){if(incN){INC_N=incN;INC_UP=false}window.chdIncoming(incoming);return}   // 링크가 먼저, 받아 둔 사진은 그 창이 닫힌 뒤에 묻는다
   setMode(S.mode||'easy');
   if(incN){setTimeout(()=>window.chdIncomingPhotos(incN),400);return}
+  /* 복사해 둔 링크가 가게면 그 창부터. 가게가 아니거나 알아보는 데 3초가 넘으면 처음 안내와 오류 확인으로 넘어간다 */
+  if(clip&&await Promise.race([autoLink(clip),new Promise(r=>setTimeout(r,3000))]))return;
   onboarding();checkCrash();
 }
 /* 오프라인에서도 열리게: 한 번 받은 화면을 폰에 저장 (서비스 워커) */
