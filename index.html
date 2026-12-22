@@ -952,6 +952,8 @@ function placeFromHtml(id,finalUrl,html){
 }
 /* ---------- 제품: 스마트스토어·쿠팡 링크 ---------- */
 const PROD_RE=/https?:\/\/(?:m\.)?(?:smartstore\.naver\.com|brand\.naver\.com|shopping\.naver\.com|(?:www\.|m\.|link\.)?coupang\.com|coupa\.ng)\/[^\s]*/;
+/* 가게나 제품일 수 있는 네이버 주소: 지도·플레이스·쇼핑. 블로그·카페 글, 브랜드커넥트, 신청서 같은 주소는 가게가 아니다 */
+const SHOP_RE=/https:\/\/(?:[\w-]+\.)*(?:map|place|shopping)\.naver\.com[\/?][^\s]*/;
 const KINDS=['뷰티','식품','생활','육아','디지털','패션'];
 function guessKind(path){const c=String(path||'');if(/출산|육아|유아|아동|완구|기저귀|분유/.test(c))return'육아';if(/화장품|미용|뷰티|스킨|메이크업|헤어|바디/.test(c))return'뷰티';if(/식품|건강|음료|간식|과자|커피|차|농산|축산|수산|반찬/.test(c))return'식품';
   if(/디지털|가전|컴퓨터|휴대폰|모바일|음향|카메라|게임/.test(c))return'디지털';if(/패션|의류|잡화|신발|가방|주얼리|시계|언더웨어/.test(c))return'패션';return'생활'}
@@ -1107,7 +1109,8 @@ async function fetchPlace(input){
     const m=input.match(/https?:\/\/[^\s]+/);if(!m)throw linkErr('네이버 플레이스 링크를 찾지 못했어요');
     let host='';try{host=new URL(m[0]).hostname}catch(x){}
     if(!/(^|\.)naver\.(me|com)$/.test(host))throw linkErr('네이버 지도/플레이스 링크가 아니에요');
-    let fu=m[0];if(host==='naver.me')fu=(await nativeGet(m[0])).url||'';
+    let fu=m[0];if(host==='naver.me'){fu=(await nativeGet(m[0])).url||'';
+      if(/\.naver\.com[\/?]/.test(fu)&&!SHOP_RE.test(fu)&&!PROD_RE.test(fu))throw Object.assign(linkErr('가게(플레이스) 링크가 아닌 것 같아요'),{other:true})}   // 블로그 글·브랜드커넥트 등으로 이어지는 짧은 주소
     const mm=fu.match(/[?&]pinId=(\d+)/)||fu.match(/place\/(\d+)/)||fu.match(/\/(\d{5,})(?:[/?#]|$)/);if(!mm)throw linkErr('가게(플레이스) 링크가 아닌 것 같아요');id=mm[1];
   }
   const r=await nativeGet(`https://m.place.naver.com/place/${id}/home`);
@@ -2713,6 +2716,8 @@ function applyPlace(d){
 }
 /* 한 번 쓴 링크: 가게(제품) 창까지 연 링크를 적어 둔다(최근 30개). 클립보드에 그대로 남아 있어도 + 버튼이나 자동 읽기로 또 열지 않는다. 공유로 보내거나 직접 붙여 넣으면 언제나 연다 */
 const linkIn=t=>{t=String(t||'');const m=t.match(PROD_RE)||t.match(/https?:\/\/naver\.me\/[\w-]+/)||t.match(/https?:\/\/[^\s]+/);return m?m[0]:''};
+/* + 버튼이 바로 열 링크: 글 속에 여러 개가 있으면 가게·제품 링크를 고른다. 블로그 글 주소뿐이면 없음 */
+const shopLink=t=>{t=String(t||'');const m=t.match(PROD_RE)||t.match(/https:\/\/naver\.me\/[\w-]+/)||t.match(SHOP_RE);return m?m[0]:''};
 const usedLinks=()=>{try{return (localStorage.getItem('chd-link-used')||'').split('\n').filter(Boolean)}catch(e){return []}};
 const linkUsed=t=>{const u=linkIn(t);return !!u&&usedLinks().includes(u)};
 function useLink(t){const u=linkIn(t);if(!u)return;try{localStorage.setItem('chd-link-used',[u,...usedLinks().filter(x=>x!==u)].slice(0,30).join('\n'))}catch(e){}}
@@ -4204,12 +4209,13 @@ function undoToast(msg,fn,label){const t=$('#toast');t.innerHTML='';t.append(msg
 
 /* ---------- 아래 떠 있는 바: 검색 · 링크 붙여넣기 · 추가 ---------- */
 let FETCH_TOK=0;
-async function fetchAndChoose(text){
+/* plus: + 버튼으로 연 것. 사용자가 고른 링크가 아니라 복사돼 있던 것이라, 가게가 아닌 주소였으면 안내 없이 빈 창을 띄우고 다음부터 건너뛴다 */
+async function fetchAndChoose(text,plus){
   const tok=String(++FETCH_TOK);
   openAct(b=>{b.dataset.fetch=tok;b.append(el('h3','','캠페인 추가'),skel())});
   /* 가져오는 사이에 다른 창(사진 넣기, 새로 들어온 링크)이 떴으면 이 결과는 띄우지 않는다 */
   const gone=()=>document.body.classList.contains('act')&&$('#actBody').dataset.fetch!==tok;
-  try{const d=await fetchPlace(text);if(gone())return;useLink(text);closeAct();afterFetch(d)}catch(e){if(gone())return;toast(e.message||String(e));pasteSheet(text)}
+  try{const d=await fetchPlace(text);if(gone())return;useLink(text);closeAct();afterFetch(d)}catch(e){if(gone())return;if(plus&&e&&e.other){useLink(text);pasteSheet('');return}toast(e.message||String(e));pasteSheet(text)}
 }
 function pasteSheet(prefill){openAct(b=>{
   const inp=document.createElement('input');inp.type='text';inp.placeholder='네이버 지도 · 스마트스토어 · 쿠팡 링크';inp.autocomplete='off';inp.value=prefill||'';
@@ -4226,9 +4232,9 @@ async function readClip(){
   return '';
 }
 async function addFromLink(){
-  const c=await readClip();
-  /* 새로 복사한 링크면 바로 열고, 링크가 없거나 한 번 쓴 링크가 남아 있으면 새로 입력하는 창 */
-  if(!linkUsed(c)&&(/https:\/\/(naver\.me\/|[\w.-]*naver\.com\/)/.test(c)||PROD_RE.test(c)))fetchAndChoose(c);else pasteSheet('');
+  const u=shopLink(await readClip());
+  /* 새로 복사한 가게·제품 링크면 바로 열고, 한 번 쓴 링크나 블로그 글처럼 가게가 아닌 주소가 남아 있으면 새로 입력하는 창 */
+  if(u&&!linkUsed(u))fetchAndChoose(u,true);else pasteSheet('');
 }
 /* 하단 메모 바: 누르면 바로 녹음, 꾹 누르면 누르는 동안만 녹음, 위아래로 끌면 다른 캠페인 */
 (()=>{const b=$('#dkPaste');let t=null,held=false,y0=null,acc=0,dragged=false;
