@@ -2061,7 +2061,7 @@ function jobFor(rid,mirror){
     const md=buildMD(prefix),name=(V('biz')||PLACE.name||'').trim(),gt=guideText(rid);
     const sig=hashStr([md.replace(/^사용 기간:.*$/m,''),base+path.join('/'),PHOTOS.map(p=>p.name).join(','),gt].join('|'));
     const hold=driveHold(rid,d0);
-    const job={path:base?path.slice(1):path,show:path,base,mdName:prefix+'.md',md,key:rid,rid,name,prefix,guideKey:rid,guideText:gt,folderId:d0.folder||folderFromUrl(d0.url),files:{...(d0.files||{}),...(S.upIds||{})},mirror:!!mirror&&!hold,t0:Date.now(),sig};
+    const job={path:base?path.slice(1):path,show:path,base,mdName:prefix+'.md',md,key:rid,rid,name,prefix,guideKey:rid,guideText:gt,folderId:d0.folder||folderFromUrl(d0.url),files:{...(d0.files||{}),...(S.upIds||{})},mirror:!!mirror&&!hold,n:PHOTOS.length,t0:Date.now(),sig};
     if(!base)delete job.base;
     if(hold)job.hold=1;
     if(isKwP(PLACE)){const nm=kwNames(rid,prefix);if(nm)job.names=nm}
@@ -2092,7 +2092,7 @@ function saveDrive(){
 /** 기록을 떠날 때: 드라이브에 저장했던 기록이 바뀌었으면 조용히 맞춘다 */
 function autoSyncCur(){try{
   if(!S||!PLACE||!S.drive||!S.drive.at||!bgUp()||!driveLinked())return;
-  const rid=curRid();if(UPQ[rid])return;const J=jobFor(rid,true);if(!J||J.synced||J.blogMissing)return;
+  const rid=curRid();if(UPQ[rid]||!recState(rid))return;const J=jobFor(rid,true);if(!J||J.synced||J.blogMissing)return; // 방금 지운 기록이면 다시 저장하지 않는다
   queueJob(rid,J,true);toast('바뀐 내용을 드라이브에 맞추는 중이에요');
 }catch(e){}}
 /** 전체 동기화: 저장했거나 완성한 기록을 모두 확인해서 빠진 사진·바뀐 내용을 맞춘다 */
@@ -3236,7 +3236,13 @@ function allRecs(){
   }
   return out.sort((a,b)=>b.updated-a.updated);
 }
+/* 드라이브에 저장하는 중인 기록을 지울 때: 앱 0.9.30부터는 그 저장만 그만두고 지운다.
+   그 전 앱은 줄 서 있던 저장이 빈 사진 폴더를 보고 드라이브의 사진까지 휴지통으로 보내서, 다 올린 뒤에 지우게 한다. id가 없으면 아무 기록이나 */
+function delWait(id){try{if(verGte(ChdNative.version&&ChdNative.version(),'0.9.30'))return false}catch(e){return false}
+  if(!Object.entries(UPQ).some(([k,q])=>(id==null||k===String(id))&&Date.now()-(q.t||0)<20*60e3))return false;
+  toast('드라이브에 저장하는 중이에요. 다 올린 뒤에 지워 주세요');return true}
 function deleteRecord(id){VIS_C=null;
+  if(UPQ[id]){delete UPQ[id];if(DP.on&&DP.op==='save'&&!Object.keys(UPQ).length)dpStop('올리기를 멈췄어요')}
   {const st=recState(id)||{},d=st.drive||{},fid=d.folder||folderFromUrl(d.url);
     if(fid&&bgUp()&&driveLinked())setTimeout(()=>openAct(b=>{b.append(...hInfo('드라이브 폴더도 지울까요?',['앱에서는 지웠어요. 드라이브에 저장된 이 기록 폴더(기록 글, 사진/영상, 가이드)는 그대로 있어요.','휴지통으로 옮기면 30일 안에 드라이브에서 되살릴 수 있어요.']));
       const k=el('button','e-btn primary','드라이브엔 남겨두기');k.type='button';k.onclick=()=>closeAct();
@@ -3372,7 +3378,7 @@ function kwSheet(keep){if(!isKwP(PLACE)||!S)return;const y=keep?$('#act').scroll
     if(saved&&same)L('프롬프트 복사',()=>copyPrompt(id));
     if(saved&&d0.url)L('드라이브 폴더',()=>{location.href=d0.url});
     L(many?'이름·블로그 바꾸기':'이름 바꾸기',()=>kwEdit());
-    L('키워드 삭제',async()=>{if(!(await askConfirm(pl.name+' 키워드를 지울까요?','삭제',true,'경험, 메모, 사진/영상이 모두 지워져요.')))return;if(KWO)KWO.drop=true;closeAct();deleteRecord(id);renderView();toast('지웠어요')},'del');
+    L('키워드 삭제',async()=>{if(delWait(id)||!(await askConfirm(pl.name+' 키워드를 지울까요?','삭제',true,'경험, 메모, 사진/영상이 모두 지워져요.')))return;if(KWO)KWO.drop=true;closeAct();deleteRecord(id);renderView();toast('지웠어요')},'del');
     b.append(lk)});
   if(keep)$('#act').scrollTop=y}
 function kwSave(){if(getBlogs().length>1&&!S.f.blog){toast('어느 블로그 글인지 골라 주세요');kwEdit(kwSave);return}saveDrive();kwSheet(true)}
@@ -3482,7 +3488,7 @@ function recordMenu(r){openAct(b=>{
   if(done)B('다른 방법으로 보내기',()=>{openRecord(r,true);setTimeout(otherSend,400)});
   b.append(box);
   const dl=el('div','danger-link'),db=el('button','','기록 삭제');db.type='button';
-  db.onclick=async()=>{closeAct();if(await askConfirm(r.name+' 기록을 지울까요?','삭제',true,'질문 답, 현장 메모, 사진/영상이 모두 지워져요.')){deleteRecord(r.id);renderView();toast('지웠어요')}};
+  db.onclick=async()=>{if(delWait(r.id))return;closeAct();if(await askConfirm(r.name+' 기록을 지울까요?','삭제',true,'질문 답, 현장 메모, 사진/영상이 모두 지워져요.')){deleteRecord(r.id);renderView();toast('지웠어요')}};
   dl.append(db);b.append(dl);
 })}
 
@@ -4155,7 +4161,7 @@ function recCard(b,rec,place,st){
   {const pv=visitsBefore(id,pidOf(place),visDay(rec)).pop();if(pv&&!inFlow())L('지난 방문 '+(mdDay(visDay(pv))||recDate(pv)),()=>placeSheet({rec:pv}))}
   if(canDrive())L('다른 방법으로 보내기',()=>{closeAct();openRecord(rec,true);setTimeout(otherSend,420)});
   const ad=place.product?'':(place.roadAddress||place.address);if(ad)L('주소 복사',()=>{if(IS_APP&&ChdNative.copyText)ChdNative.copyText(ad);else navigator.clipboard&&navigator.clipboard.writeText(ad);toast('주소를 복사했어요')});
-  L('기록 삭제',async()=>{if(!(await askConfirm(place.name+' 기록을 지울까요?','삭제',true,'질문 답, 현장 메모, 사진/영상이 모두 지워져요.')))return;closeAct();localStorage.removeItem('chd-qm-'+id);deleteRecord(id);renderView();toast('지웠어요')},'del');
+  L('기록 삭제',async()=>{if(delWait(id)||!(await askConfirm(place.name+' 기록을 지울까요?','삭제',true,'질문 답, 현장 메모, 사진/영상이 모두 지워져요.')))return;closeAct();localStorage.removeItem('chd-qm-'+id);deleteRecord(id);renderView();toast('지웠어요')},'del');
   b.append(lk);
 }
 function placeSheet(o){
@@ -4205,7 +4211,7 @@ function placeSheet(o){
     if(done&&st&&st.drive){const fd=st.f||{};const d=(fd.visitDate||'').split('-');if(d.length===3)b.append(el('div','ps-addr','드라이브: 후기씨앗 / '+(+d[0])+'년 '+(+d[1])+'월 / '+d[2]+' '+place.name))}
     if(plan){const go=el('button','e-btn primary ps-cta',place.product?'받았어요':'다녀왔어요');go.type='button';go.onclick=()=>{closeAct();startFromPlan(plan)};b.append(go)}
     const dz=el('div','danger-link');const dbn=el('button','',plan?'갈 곳에서 빼기':'기록 삭제');dbn.type='button';
-    dbn.onclick=()=>plan?confirmRemovePlan(plan):openAct(bb=>{bb.append(el('h3','',place.name+' 기록을 지울까요?'),el('div','e-tip','질문 답, 현장 메모, 사진/영상이 모두 지워져요.'));
+    dbn.onclick=()=>plan?confirmRemovePlan(plan):delWait(rec.id)||openAct(bb=>{bb.append(el('h3','',place.name+' 기록을 지울까요?'),el('div','e-tip','질문 답, 현장 메모, 사진/영상이 모두 지워져요.'));
       const row=el('div','done-row');const no=el('button','e-btn primary','그대로 두기');no.type='button';no.onclick=closeAct;
       const yes=el('button','e-btn danger','지우기');yes.type='button';yes.onclick=()=>{closeAct();localStorage.removeItem('chd-qm-'+rec.id);deleteRecord(rec.id);renderView();toast('지웠어요')};row.append(no,yes);bb.append(row)});
     dz.append(dbn);b.append(dz);
@@ -4716,6 +4722,7 @@ function deleteAllSheet(){openAct(b=>{
   const inp=document.createElement('input');inp.type='text';inp.placeholder='지우려면 "삭제"라고 입력';
   const row=el('div','done-row');const no=el('button','e-btn primary','취소');no.type='button';no.onclick=closeAct;
   const yes=el('button','e-btn danger','모두 지우기');yes.type='button';yes.onclick=()=>{if(inp.value.trim()!=='삭제'){shake(inp);toast('"삭제"라고 입력해 주세요');inp.focus();return}
+    if(delWait())return;
     if(IS_APP&&ChdNative.deleteAll)ChdNative.deleteAll();const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('chd-'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));
     closeAct();toast('모두 지웠어요');setTimeout(()=>location.reload(),700)};
   row.append(no,yes);b.append(inp,row);

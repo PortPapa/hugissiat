@@ -232,6 +232,16 @@ public class MainActivity extends Activity {
     static final java.util.concurrent.atomic.AtomicInteger UP_GEN = new java.util.concurrent.atomic.AtomicInteger(0);
     private static volatile int upGenRun = 0;
     static void stopUploads() { UP_GEN.incrementAndGet(); }
+    /** 앱에서 지운 기록 → 지운 때. 그 전에 맡긴 저장은 하지 않는다.
+     *  그냥 두면 줄 서 있던 저장이 빈 폴더를 보고, 드라이브의 사진·영상을 '앱에서 뺀 것'으로 알고 휴지통으로 보낸다 (0.9.30~) */
+    private static final java.util.concurrent.ConcurrentHashMap<String, Long> dropped = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile long droppedAll = 0;
+    /** t0에 시작한 일의 기록을 그 뒤에 지웠는지. 같은 가게를 다시 기록해 새로 맡긴 저장은 지운 때보다 나중이라 그대로 한다 */
+    private static boolean isDropped(String key, long t0) {
+        Long t = dropped.get(safeKey(key));
+        long at = Math.max(droppedAll, t == null ? 0 : t);
+        return at > 0 && t0 <= at;
+    }
     /** 올리는 중이거나 줄 서 있는 저장이 있는지 */
     static boolean uploading() { return upWait.get() > 0 || !upJobs.isEmpty(); }
     private static final String UP_CH = "upload";
@@ -472,21 +482,23 @@ public class MainActivity extends Activity {
     /** 고른 것을 기록에 넣는다. 번호는 고른 순서대로, 다 읽은 뒤에 붙인다(그 사이 순서를 바꾸거나 빼도 섞이지 않게) */
     private void importPicked(String key, java.util.List<Uri> us) {
         synchronized (importLock) { // 연달아 두 번 골라도 차례로
+            final long since = System.currentTimeMillis();
             final File dir = photoDirOf(key);
             File[] junk = dir.listFiles(f -> f.getName().startsWith(".in-"));
             if (junk != null) for (File f : junk) f.delete();
             final int[] n = {0, 0};
             grabAll(us, dir, true, (g, i) -> {
-                if (g != null && photoPut(key, dir, g)) { n[0]++; if (g.link != null) n[1]++; }
+                if (g != null && photoPut(key, dir, g, since)) { n[0]++; if (g.link != null) n[1]++; }
                 importProg(key, i + 1, us.size(), n[0], n[1], false, i + 1 == us.size());
             });
         }
         final MainActivity a = destroyed ? cur : this;
         if (a != null && key.equals(a.photoKey)) a.pushPhotos();
     }
-    /** 들여온 것에 다음 번호를 붙여 기록에 넣는다 */
-    private boolean photoPut(String key, File dir, Got g) {
+    /** 들여온 것에 다음 번호를 붙여 기록에 넣는다. since: 들여오기 시작한 때(그 뒤에 기록을 지웠으면 넣지 않는다) */
+    private boolean photoPut(String key, File dir, Got g, long since) {
         synchronized (photoLock) {
+            if (isDropped(key, since)) { g.f.delete(); if (g.link != null) unlink(java.util.Collections.singleton(g.link.uri)); return false; }
             String nn = String.format(java.util.Locale.ROOT, "%02d.%s", nextPhotoNoOf(key), g.f.getName().replaceAll("^.*\\.", ""));
             boolean ok = true;
             if (g.link != null) ok = Links.put(dir, nn, g.link); else Links.drop(dir, nn); // 번호는 다시 쓰이므로 예전 연결이 남지 않게
@@ -511,7 +523,7 @@ public class MainActivity extends Activity {
     }
 
     /* ---------- 갤러리 원본에 연결한 영상 (장부는 Links) ---------- */
-    private final Object photoLock = new Object();
+    private static final Object photoLock = new Object(); // 화면이 다시 열려도 올리던 쪽과 새 화면이 같은 잠금을 쓰게 앱에 하나만 둔다
     /** 안드로이드는 앱마다 원본 권한을 512개까지만 기억하고, 넘으면 오래된 것부터 말없이 지운다. 그 전에 멈춘다 */
     private static final int LINK_MAX = 480;
     private File photosRoot() { return new File(getFilesDir(), "photos"); }
@@ -868,7 +880,7 @@ public class MainActivity extends Activity {
     /* ---------- 사진: 고른 사진을 캐시에 01.jpg, 02.jpg…로 복사해 두고 보내기 때 같이 보낸다 ---------- */
     private static final int REQ_PICK = 41, REQ_GUIDE = 42;
     private volatile String guideKey = "_", pickKey = null;
-    private final Object importLock = new Object();
+    private static final Object importLock = new Object();
 
     /* ---------- 캠페인 가이드: PDF·캡처·텍스트 파일. 드라이브 저장 때 '가이드' 폴더로 ---------- */
     private File guideDirOf(String key) {
@@ -1096,10 +1108,10 @@ public class MainActivity extends Activity {
             File f = new File(dir, ".freed"); if (m.isEmpty()) { f.delete(); return; }
             try (OutputStream os = new FileOutputStream(f)) { os.write(b.toString().getBytes(StandardCharsets.UTF_8)); } } catch (Exception ignored) {}
     }
-    private boolean isFreed(File f) { Long n = freedOf(f.getParentFile()).get(f.getName()); return n != null && n == f.length(); }
+    private boolean isFreed(File f) { synchronized (photoLock) { Long n = freedOf(f.getParentFile()).get(f.getName()); return n != null && n == f.length(); } }
 
     /* ---------- 사진 찍은 날(0.9.29~): 들여올 때 사진을 줄이면서 찍은 날 정보가 사라지므로, 줄이기 전에 읽어 적어 둔다 (.taken = 이름\t2025-09-14, 모르면 이름\t-) ---------- */
-    private final Object takenLock = new Object();
+    private static final Object takenLock = new Object();
     private java.util.HashMap<String, String> takenOf(File dir) {
         java.util.HashMap<String, String> m = new java.util.HashMap<>();
         try { File f = new File(dir, ".taken"); if (!f.isFile()) return m;
@@ -1289,14 +1301,15 @@ public class MainActivity extends Activity {
         }
         wifiWaitDone(ridW);
         stoppedDrop(ridW);
-        final int gen = UP_GEN.get(); final String ridQ = ridW, nameQ = nameW;
+        long t0W = 0; try { t0W = new JSONObject(job).optLong("t0", 0); } catch (Exception ignored) {}
+        final int gen = UP_GEN.get(); final String ridQ = ridW, nameQ = nameW; final long t0Q = t0W;
         upWait.incrementAndGet();
         netWait = false;
         upJobs.put(ridQ, mark);
         UploadService.start(getApplicationContext(), nameW);
         upq.execute(() -> {
             upWait.decrementAndGet();
-            try { if (gen != UP_GEN.get()) driveStopped(ridQ, nameQ); else { upGenRun = gen; driveUpload(token, job); } }
+            try { if (isDropped(ridQ, t0Q)) driveDropped(); else if (gen != UP_GEN.get()) driveStopped(ridQ, nameQ); else { upGenRun = gen; driveUpload(token, job); } }
             finally { upJobs.remove(ridQ, mark); if (upWait.get() == 0) UploadService.stop(); }
         });
     }
@@ -1310,13 +1323,16 @@ public class MainActivity extends Activity {
                 appPrefs().edit().putStringSet("upStopped", s).apply();
             }
         } catch (Exception ignored) {}
-        if (upWait.get() == 0) { // 마지막 것까지 멈췄으면 알림도 치운다(직접 멈춘 것이라 남길 알림이 없다)
-            UploadService.dropNoti = true;
-            try { android.app.NotificationManager nm = upNm(); if (nm != null) nm.cancel(UP_NOTI); } catch (Exception ignored) {}
-        }
+        driveDropped();
         JSONObject o = new JSONObject();
         try { o.put("stopped", true); o.put("rid", rid == null ? "" : rid); o.put("name", name == null ? "" : name); o.put("queue", upWait.get()); } catch (Exception ignored) {}
         driveCb(false, o);
+    }
+    /** 직접 멈췄거나 앱에서 지운 기록의 저장을 그만둔다. 드라이브에 있는 것은 그대로 두고, 마지막 것이었으면 알림도 치운다 */
+    private void driveDropped() {
+        if (upWait.get() != 0) return;
+        UploadService.dropNoti = true;
+        try { android.app.NotificationManager nm = upNm(); if (nm != null) nm.cancel(UP_NOTI); } catch (Exception ignored) {}
     }
     /** 다시 저장을 누른 기록은 "멈춘 기록" 목록에서 뺀다 */
     private void stoppedDrop(String rid) {
@@ -1833,18 +1849,26 @@ public class MainActivity extends Activity {
     /** 하루 시간이 끝나 쉴 때(UploadService.onTimeout): 폰을 깨워 두던 것을 놓는다 */
     static void letGo() { synchronized (wakeSync) { try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) {} } }
 
-    /** 올리는 동안의 문지기: 사용자가 멈췄는지, 지금 연결로 올려도 되는지 본다 */
+    /** 하던 저장을 그만둬야 하는지: 사용자가 멈췄거나(gen), 맡긴 뒤에 그 기록을 앱에서 지웠다(t0) */
+    private static final class Over {
+        final int gen; final String key; final long t0;
+        Over(int gen, String key, long t0) { this.gen = gen; this.key = key; this.t0 = t0; }
+        boolean gone() { return isDropped(key, t0); }
+        void check() throws DriveUp.Fail { if (gen != UP_GEN.get() || gone()) throw new DriveUp.Fail(DriveUp.STOP, "stopped"); }
+    }
+
+    /** 올리는 동안의 문지기: 그만둬야 하는지, 지금 연결로 올려도 되는지 본다 */
     private final class UpGate implements DriveUp.Gate {
-        final int gen;
+        final Over over;
         final Runnable idle; // 연결을 기다리는 동안 화면에 알리기
         private volatile long at = 0;
-        UpGate(int gen, Runnable idle) { this.gen = gen; this.idle = idle; }
+        UpGate(Over over, Runnable idle) { this.over = over; this.idle = idle; }
         private void nap(long ms) throws DriveUp.Fail {
-            if (gen != UP_GEN.get()) throw new DriveUp.Fail(DriveUp.STOP, "stopped");
+            over.check();
             try { Thread.sleep(ms); } catch (InterruptedException e) { throw new DriveUp.Fail(DriveUp.STOP, "interrupted"); }
         }
         @Override public void check() throws DriveUp.Fail {
-            if (gen != UP_GEN.get()) throw new DriveUp.Fail(DriveUp.STOP, "stopped");
+            over.check();
             long now = android.os.SystemClock.elapsedRealtime();
             if (now - at < 1500) return;
             // '와이파이에서만 올리기'인데 와이파이가 끊겼으면 3분까지 기다려 보고, 안 돌아오면 다음 와이파이로 미룬다
@@ -1926,12 +1950,15 @@ public class MainActivity extends Activity {
     private void driveUpload(String token, String jobJson) {
         final int gen0 = upGenRun; // 이 업로드가 시작할 때의 번호. 달라지면 사용자가 멈춘 것
         String rid = "", name = "";
+        Over over = null;
         awake(true);
         try {
             JSONObject job = new JSONObject(jobJson);
             rid = job.optString("rid", job.optString("key", ""));
             name = job.optString("name", "");
             upRid = rid; upName = name;
+            final Over ov = over = new Over(gen0, rid, job.optLong("t0", 0));
+            ov.check();
             progSkip.set(0);
             if (!netOk()) throw new DriveUp.Fail(DriveUp.WAIT, "wifi"); // 줄 서 있는 사이 와이파이가 끊겼다
             final boolean mirror = job.optBoolean("mirror", false);
@@ -1954,6 +1981,7 @@ public class MainActivity extends Activity {
                     sum += wt[k];
                 }
             }
+            ov.check(); // 읽은 뒤에 본다: 지우는 쪽은 표시부터 하고 파일을 지우므로, 여기를 지나면 위에서 읽은 것이 온전하다
             final int pn = photos.length;
             final long allB = sum;
             final String nmShow = name.isEmpty() ? "기록" : name;
@@ -1998,7 +2026,7 @@ public class MainActivity extends Activity {
             final java.util.LinkedHashMap<String, String> list = driveFiles(token, folder);
             // 2) 후기 소스 MD (이름이 바뀌었으면 예전 MD는 휴지통)
             String mdName = job.optString("mdName", "후기 소스.md").replaceAll("[\\\\/:*?\"<>|]", "_");
-            if (gen0 != UP_GEN.get()) throw new Exception("stopped");
+            ov.check();
             driveProg("save", false, "md", 0, pn, 0, allB, true);
             String mdId = list.get(mdName);
             if (mdId != null) driveCall(token, "PATCH", "https://www.googleapis.com/upload/drive/v3/files/" + mdId + "?uploadType=media", "text/markdown; charset=UTF-8", md);
@@ -2006,9 +2034,9 @@ public class MainActivity extends Activity {
             if (mirror) for (java.util.Map.Entry<String, String> e : list.entrySet())
                 if (e.getKey().toLowerCase(java.util.Locale.ROOT).endsWith(".md") && !e.getKey().equals(mdName)) { try { driveTrash(token, e.getValue()); } catch (Exception ignored) {} }
             // 3) 캠페인 가이드
-            if (gen0 != UP_GEN.get()) throw new Exception("stopped");
             String gText = job.optString("guideText", "").trim();
             File[] gFiles = guideFilesOf(job.optString("guideKey", job.optString("key", "")));
+            ov.check();
             boolean guideFail = false;
             try {
                 String gf = (gText.isEmpty() && gFiles.length == 0) ? null : driveFolder(token, "가이드", folder);
@@ -2049,8 +2077,8 @@ public class MainActivity extends Activity {
             final java.util.concurrent.atomic.AtomicInteger fin = new java.util.concurrent.atomic.AtomicInteger(0), added = new java.util.concurrent.atomic.AtomicInteger(0), noId = new java.util.concurrent.atomic.AtomicInteger(0);
             final java.util.concurrent.atomic.AtomicReference<DriveUp.Fail> halt = new java.util.concurrent.atomic.AtomicReference<>(); // 모두 멈춰야 하는 까닭(멈추기, 인터넷, 용량, 연결)
             final java.util.concurrent.ConcurrentHashMap<String, String> bad = new java.util.concurrent.ConcurrentHashMap<>(); // 그 파일만 못 올린 까닭
-            if (gen0 != UP_GEN.get()) throw new Exception("stopped");
-            final UpGate gate = new UpGate(gen0, () -> driveProg("save", false, "net", Math.min(pn, fin.get() + 1), pn, doneU.get(), allB, false));
+            ov.check();
+            final UpGate gate = new UpGate(ov, () -> driveProg("save", false, "net", Math.min(pn, fin.get() + 1), pn, doneU.get(), allB, false));
             final DriveUp up = new DriveUp(api(), new DriveUp.Auth() {
                 @Override public String now() { return tokOf(token); }
                 @Override public String renew(String old) throws java.io.IOException { return tokRenew(old); }
@@ -2095,7 +2123,7 @@ public class MainActivity extends Activity {
                                 final long len = Math.max(1, src.size());
                                 id = up.put(folderF, orig, mime == null ? "video/mp4" : mime, src, UpMem.key(folderF, orig, String.valueOf(len), u == null ? "file:" + f.lastModified() : link.uri), n -> { try { prog.on(n * wt[idx] / len); } catch (java.io.IOException ignored) {} });
                             } catch (DriveUp.Fail e) { // 사진첩이 잠깐 답을 못 한 것일 수도 있어서, 원본이 없다고 하기 전에 두 번 더 본다
-                                if (!DriveUp.GONE.equals(e.why) || again >= 2 || photoNow(pdir, f, len0[idx], mod0[idx], link) == null) throw e;
+                                if (!DriveUp.GONE.equals(e.why) || again >= 2 || photoNow(ov, pdir, f, len0[idx], mod0[idx], link) == null) throw e;
                                 Thread.sleep(1500);
                             }
                             added.incrementAndGet();
@@ -2109,7 +2137,7 @@ public class MainActivity extends Activity {
                             id = upSmall(token, folderF, ext.equals("jpg") ? want : orig, mime == null ? "image/jpeg" : mime, data, gate, n -> { gate.check(); prog.on(n * wt[idx] / len); });
                             added.incrementAndGet();
                         }
-                        final String nn = photoNow(pdir, f, len0[idx], mod0[idx], link); // 올리는 사이 순서를 바꿨으면 바뀐 번호로 적는다
+                        final String nn = photoNow(ov, pdir, f, len0[idx], mod0[idx], link); // 올리는 사이 순서를 바꿨으면 바뀐 번호로 적는다
                         if (nn == null) { if (id != null && !id.isEmpty()) try { driveTrash(token, id); } catch (Exception ignored) {} } // 그 사이 앱에서 뺐다
                         else if (id != null) {
                             if (!id.isEmpty()) map.put(nn, id); else noId.incrementAndGet();
@@ -2119,7 +2147,7 @@ public class MainActivity extends Activity {
                     } catch (Throwable e) {
                         DriveUp.Fail w = upWhy(e);
                         if (!DriveUp.GONE.equals(w.why) && !DriveUp.HTTP.equals(w.why)) { halt.compareAndSet(null, w); return; }
-                        final String nn = photoNow(pdir, f, len0[idx], mod0[idx], link);
+                        final String nn = photoNow(ov, pdir, f, len0[idx], mod0[idx], link);
                         if (nn != null) bad.put(nn, w.why); // 그 사이 앱에서 뺀 것이면 못 올려도 된다
                     }
                     fin.incrementAndGet();
@@ -2129,13 +2157,14 @@ public class MainActivity extends Activity {
             px.shutdown();
             for (java.util.concurrent.Future<?> fu : fs) { try { fu.get(); } catch (java.util.concurrent.ExecutionException ee) { halt.compareAndSet(null, upWhy(ee.getCause())); } catch (Exception ignored) {} }
             if (halt.get() != null) throw halt.get();
-            if (gen0 != UP_GEN.get()) throw new Exception("stopped");
+            ov.check();
             JSONArray gone = new JSONArray();
             for (java.util.Map.Entry<String, String> e : bad.entrySet()) if (DriveUp.GONE.equals(e.getValue())) gone.put(e.getKey());
             if (bad.size() > gone.length()) throw new DriveUp.Fail("part", "사진/영상 " + (bad.size() - gone.length()) + "개를 올리지 못했어요. 다시 저장하면 이어서 올려요");
-            // 5) 앱에서 뺀 사진은 드라이브에서도 휴지통으로 (후기씨앗이 올린 이름 모양만). 하나라도 짝을 못 찾은 것이 있으면 지우지 않는다
+            // 5) 앱에서 뺀 사진은 드라이브에서도 휴지통으로 (후기씨앗이 올린 이름 모양만). 하나라도 짝을 못 찾은 것이 있거나,
+            //    화면은 사진이 있다고 했는데(n) 폴더가 비어 있으면 지우지 않는다
             int trashed = 0;
-            if (mirror && bad.isEmpty() && noId.get() == 0) {
+            if (mirror && bad.isEmpty() && noId.get() == 0 && (pn > 0 || job.optInt("n", -1) == 0)) {
                 java.util.HashSet<String> keepIds = new java.util.HashSet<>(map.values());
                 for (java.util.Map.Entry<String, String> e : list.entrySet())
                     if (!keepIds.contains(e.getValue()) && PHOTO_RE.matcher(e.getKey()).matches()) { try { driveTrash(token, e.getValue()); trashed++; } catch (Exception ignored) {} }
@@ -2158,6 +2187,7 @@ public class MainActivity extends Activity {
             if (upWait.get() == 0) upNoti("드라이브에 저장했어요", nmShow + (added.get() > 0 ? " · 사진/영상 " + added.get() + "개" : "") + (gone.length() > 0 ? " · 원본이 없는 영상 " + gone.length() + "개는 빠졌어요" : ""), 0, 0, false);
             driveCb(true, o);
         } catch (Throwable e) {
+            if (over != null && over.gone()) { driveDropped(); return; }
             if (gen0 != UP_GEN.get()) { driveStopped(rid, name); return; }
             final DriveUp.Fail w = upWhy(e);
             final String who = name.isEmpty() ? "" : name + " · ";
@@ -2182,9 +2212,9 @@ public class MainActivity extends Activity {
     }
     /** 올리기 시작한 사진의 지금 이름. 그 사이 순서를 바꿨으면 바뀐 이름, 앱에서 뺐으면 null.
         뺀 번호에 새 사진이 들어왔을 수 있어서 이름만 보지 않고 크기와 고친 때까지 본다 */
-    private String photoNow(File dir, File f, long len, long mod, Links.L link) {
+    private String photoNow(Over ov, File dir, File f, long len, long mod, Links.L link) {
         synchronized (photoLock) {
-            if (!dir.isDirectory()) return f.getName(); // 기록을 통째로 지운 것이면 드라이브는 건드리지 않는다
+            if (ov.gone() || !dir.isDirectory()) return f.getName(); // 기록을 통째로 지운 것이면 드라이브는 건드리지 않는다
             if (f.isFile() && (f.length() == len && f.lastModified() == mod || isFreed(f))) return f.getName();
             if (link != null) for (java.util.Map.Entry<String, Links.L> e : Links.read(dir).entrySet()) if (e.getValue().uri.equals(link.uri)) return e.getKey();
             File[] same = dir.listFiles(x -> x.isFile() && !x.getName().startsWith(".") && x.length() == len && x.lastModified() == mod);
@@ -2875,11 +2905,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void deletePhotos(String key) {
             if (!trusted) return;
-            File d = photoDirOf(key);
-            ArrayList<String> us = urisOf(d);
-            File[] fs = d.listFiles();
-            if (fs != null) for (File f : fs) f.delete();
-            d.delete();
+            dropped.put(safeKey(key), System.currentTimeMillis()); // 파일보다 먼저: 이 기록의 저장이 줄 서 있거나 올리는 중이면 그만둔다
+            if (appPrefs().getStringSet("wifiRids", new java.util.HashSet<>()).contains(key)) wifiWaitDone(key);
+            ArrayList<String> us;
+            synchronized (photoLock) {
+                File d = photoDirOf(key);
+                us = urisOf(d);
+                File[] fs = d.listFiles();
+                if (fs != null) for (File f : fs) f.delete();
+                d.delete();
+            }
             unlink(us);
             File g = guideDirOf(key); File[] gs = g.listFiles(); if (gs != null) for (File f : gs) f.delete(); g.delete(); File th = new File(getFilesDir(), "thumbs/" + safeKey(key)); File[] ts = th.listFiles(); if (ts != null) for (File f : ts) f.delete(); th.delete();
         }
@@ -2925,7 +2960,7 @@ public class MainActivity extends Activity {
             Arrays.sort(fs, (a, b) -> a.getName().compareTo(b.getName()));
             int n = 0;
             File dir = photoDirOf(key);
-            for (File f : fs) if (photoPut(key, dir, new Got(f, days.get(f.getName()), null))) n++; // 줄이기는 받을 때 이미 끝냈다
+            for (File f : fs) if (photoPut(key, dir, new Got(f, days.get(f.getName()), null), System.currentTimeMillis())) n++; // 줄이기는 받을 때 이미 끝냈다
             if (safeKey(key).equals(photoKey)) pushPhotos();
             return n;
         }
@@ -2975,12 +3010,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void deleteAll() {
             if (!trusted) return;
-            for (String dn : new String[]{"photos", "guides", "thumbs"}) {
-                File[] ks = new File(getFilesDir(), dn).listFiles();
-                if (ks != null) for (File k : ks) {
-                    File[] fs = k.listFiles();
-                    if (fs != null) for (File f : fs) f.delete();
-                    k.delete();
+            droppedAll = System.currentTimeMillis(); // 파일보다 먼저: 줄 서 있거나 올리는 중인 저장을 모두 그만둔다
+            stopUploads();
+            synchronized (photoLock) {
+                for (String dn : new String[]{"photos", "guides", "thumbs"}) {
+                    File[] ks = new File(getFilesDir(), dn).listFiles();
+                    if (ks != null) for (File k : ks) {
+                        File[] fs = k.listFiles();
+                        if (fs != null) for (File f : fs) f.delete();
+                        k.delete();
+                    }
                 }
             }
             try {
@@ -2990,8 +3029,9 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
             getSharedPreferences("reminders", 0).edit().clear().apply();
             getSharedPreferences(Widgets.PREF, 0).edit().clear().apply();
+            wifiWaitClear();
             appPrefs().edit().clear().apply();
-            new File(getFilesDir(), "upmem.txt").delete();
+            upMem(getApplicationContext()).clear();
             try { for (android.content.UriPermission p : getContentResolver().getPersistedUriPermissions()) getContentResolver().releasePersistableUriPermission(p.getUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
             Widgets.updateAll(MainActivity.this);
         }
@@ -3140,24 +3180,25 @@ public class MainActivity extends Activity {
             if (!trusted || key == null) return 0;
             long saved = 0;
             try {
-                File d = photoDirOf(key); java.util.HashMap<String, Long> fr = freedOf(d);
+                File d = photoDirOf(key);
                 JSONArray a = new JSONArray(namesJson);
                 for (int i = 0; i < a.length(); i++) {
                     String n = a.getString(i); if (n.contains("/") || n.contains("..")) continue;
-                    File f = new File(d, n); if (!f.isFile()) continue;
-                    Long was = fr.get(n); if ((was != null && was == f.length()) || stubVideo(f)) continue;
+                    File f = new File(d, n); if (!f.isFile() || isFreed(f) || stubVideo(f)) continue;
+                    final long before = f.length(), mod = f.lastModified();
                     String du = isVideo(f) ? videoData(f, 640, 75) : imageData(f, 640, 75);
                     int c = du.indexOf(','); if (c < 0) continue;
                     byte[] small = Base64.decode(du.substring(c + 1), Base64.DEFAULT);
-                    if (small.length == 0 || small.length >= f.length()) continue;
-                    long before = f.length();
+                    if (small.length == 0 || small.length >= before) continue;
                     synchronized (takenLock) { java.util.HashMap<String, String> tk = takenOf(d); if (!tk.containsKey(n)) { String v = fileDay(f); tk.put(n, v == null ? "-" : v); saveTaken(d, tk); } }
                     File tmp = new File(d, "." + n + ".part");
                     try (OutputStream os = new FileOutputStream(tmp)) { os.write(small); }
-                    if (!tmp.renameTo(f)) { tmp.delete(); continue; }
-                    fr.put(n, f.length()); saved += before - f.length();
+                    synchronized (photoLock) { // 바꾸기와 적기를 한 번에: 올리는 중인 저장이 크기만 달라진 것을 보고 앱에서 뺀 사진으로 알지 않게
+                        if (f.length() != before || f.lastModified() != mod || !tmp.renameTo(f)) { tmp.delete(); continue; }
+                        java.util.HashMap<String, Long> fr = freedOf(d); fr.put(n, f.length()); saveFreed(d, fr);
+                    }
+                    saved += before - f.length();
                 }
-                saveFreed(d, fr);
                 if (safeKey(key).equals(photoKey)) pushPhotos();
             } catch (Throwable ignored) {}
             return saved;

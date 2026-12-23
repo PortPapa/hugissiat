@@ -43,6 +43,8 @@ final class UpMem implements DriveUp.Mem {
 
     @Override public synchronized void drop(String key) { if (m.remove(key) != null) save(); }
 
+    synchronized void clear() { m.clear(); save(); }
+
     private void save() {
         try {
             if (m.isEmpty()) { f.delete(); return; }
