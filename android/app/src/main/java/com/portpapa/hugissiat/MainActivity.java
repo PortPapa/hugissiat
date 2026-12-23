@@ -102,12 +102,16 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return true; }
     }
     /** 인터넷에 붙어 있는지 */
-    private boolean online() {
+    private boolean online() { return !netNow().isEmpty(); }
+    /** 지금 붙어 있는 연결: 없으면 "", 있으면 그 번호, 인터넷이 정말 되는 것까지 폰이 확인했으면 번호 뒤에 + */
+    private String netNow() {
         try {
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
-            return nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
-        } catch (Exception e) { return true; }
+            android.net.Network n = cm.getActiveNetwork();
+            android.net.NetworkCapabilities nc = n == null ? null : cm.getNetworkCapabilities(n);
+            if (nc == null || !nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return "";
+            return n + (nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? "+" : "");
+        } catch (Exception e) { return "?"; }
     }
     /** 인터넷이 오래 끊겨서 올리기를 그만뒀는지. 다시 연결되면 화면에 알려 이어서 한다 (0.9.30~) */
     private static volatile boolean netWait = false;
@@ -224,7 +228,9 @@ public class MainActivity extends Activity {
     /** 드라이브 저장은 한 줄로 차례차례 (화면은 바로 다음 기록을 쓸 수 있게).
      *  화면이 닫혔다 다시 열려도 줄은 앱에 하나라서 같은 영상을 두 번 올리지 않는다 (0.9.30~) */
     private static final ExecutorService upq = Executors.newSingleThreadExecutor();
-    private static final java.util.concurrent.atomic.AtomicInteger upWait = new java.util.concurrent.atomic.AtomicInteger(0);
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Over> upLine = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    /** 줄 서 있는 저장의 수. 그 사이 앱에서 지운 기록의 것은 하지 않을 것이라 세지 않는다 */
+    private static int upWaiting() { int n = 0; for (Over o : upLine) if (!o.gone()) n++; return n; }
     private static volatile String upRid = "", upName = "";
     /** 줄 서 있거나 올리는 중인 기록 → 작업 내용. 다시 열린 화면이 같은 작업을 또 보내면 넣지 않는다 */
     private static final java.util.concurrent.ConcurrentHashMap<String, String> upJobs = new java.util.concurrent.ConcurrentHashMap<>();
@@ -243,7 +249,7 @@ public class MainActivity extends Activity {
         return at > 0 && t0 <= at;
     }
     /** 올리는 중이거나 줄 서 있는 저장이 있는지 */
-    static boolean uploading() { return upWait.get() > 0 || !upJobs.isEmpty(); }
+    static boolean uploading() { return upWaiting() > 0 || !upJobs.isEmpty(); }
     private static final String UP_CH = "upload";
     private static final int UP_NOTI = 7301;
 
@@ -1262,7 +1268,7 @@ public class MainActivity extends Activity {
         final boolean off = !online();
         try {
             JSONObject j = job == null ? new JSONObject() : new JSONObject(job);
-            if (j.optString("op", "").isEmpty() && !j.optString("rid", "").isEmpty()) { o.put("rid", j.optString("rid")); o.put("name", j.optString("name", "")); o.put("queue", upWait.get()); if (off) netWait = true; }
+            if (j.optString("op", "").isEmpty() && !j.optString("rid", "").isEmpty()) { o.put("rid", j.optString("rid")); o.put("name", j.optString("name", "")); o.put("queue", upWaiting()); if (off) netWait = true; }
             o.put("why", DriveUp.NET);
             o.put("error", !off ? "구글 연결에 실패했어요" : o.has("rid") ? "인터넷이 끊겨 있어요. 연결되면 이어서 올려요" : "인터넷이 끊겨 있어요");
         } catch (Exception ignored) {}
@@ -1304,15 +1310,16 @@ public class MainActivity extends Activity {
         wifiWaitDone(ridW);
         stoppedDrop(ridW);
         long t0W = 0; try { t0W = new JSONObject(job).optLong("t0", 0); } catch (Exception ignored) {}
-        final int gen = UP_GEN.get(); final String ridQ = ridW, nameQ = nameW; final long t0Q = t0W;
-        upWait.incrementAndGet();
+        final int gen = UP_GEN.get(); final String ridQ = ridW, nameQ = nameW; final Over w = new Over(gen, ridW, t0W);
+        upLine.add(w);
         netWait = false;
         upJobs.put(ridQ, mark);
+        upOn = true;
         UploadService.start(getApplicationContext(), nameW);
         upq.execute(() -> {
-            upWait.decrementAndGet();
-            try { if (isDropped(ridQ, t0Q)) driveDropped(); else if (gen != UP_GEN.get()) driveStopped(ridQ, nameQ); else { upGenRun = gen; driveUpload(token, job); } }
-            finally { upJobs.remove(ridQ, mark); if (upWait.get() == 0) UploadService.stop(); }
+            upLine.remove(w);
+            try { if (w.gone()) driveDropped(); else if (gen != UP_GEN.get()) driveStopped(ridQ, nameQ); else { upGenRun = gen; driveUpload(token, job); } }
+            finally { upJobs.remove(ridQ, mark); if (upWaiting() == 0) UploadService.stop(); }
         });
     }
 
@@ -1327,12 +1334,12 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
         driveDropped();
         JSONObject o = new JSONObject();
-        try { o.put("stopped", true); o.put("rid", rid == null ? "" : rid); o.put("name", name == null ? "" : name); o.put("queue", upWait.get()); } catch (Exception ignored) {}
+        try { o.put("stopped", true); o.put("rid", rid == null ? "" : rid); o.put("name", name == null ? "" : name); o.put("queue", upWaiting()); } catch (Exception ignored) {}
         driveCb(false, o);
     }
-    /** 직접 멈췄거나 앱에서 지운 기록의 저장을 그만둔다. 드라이브에 있는 것은 그대로 두고, 마지막 것이었으면 알림도 치운다 */
+    /** 직접 멈췄거나 앱에서 지운 기록의 저장을 그만둔다. 드라이브에 있는 것은 그대로 두고, 마지막 것이었으면 '올리는 중' 알림도 치운다(앞의 것이 남긴 '저장했어요'는 둔다) */
     private void driveDropped() {
-        if (upWait.get() != 0) return;
+        if (upWaiting() != 0 || !upOn) return;
         UploadService.dropNoti = true;
         try { android.app.NotificationManager nm = upNm(); if (nm != null) nm.cancel(UP_NOTI); } catch (Exception ignored) {}
     }
@@ -1360,7 +1367,9 @@ public class MainActivity extends Activity {
             nm.createNotificationChannel(new android.app.NotificationChannel(UP_CH, "드라이브 업로드", android.app.NotificationManager.IMPORTANCE_LOW));
         return nm;
     }
+    private static volatile boolean upOn = false; // 마지막으로 띄운 알림이 '올리는 중'인지
     private void upNoti(String title, String text, int max, int prog, boolean ongoing) {
+        upOn = ongoing;
         try {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) { if (!ongoing) UploadService.dropNoti = true; return; } // 알림을 꺼 둔 폰: 끝날 때 올리는 중 알림도 남기지 않는다
             android.app.NotificationManager nm = upNm(); if (nm == null) return;
@@ -1659,7 +1668,7 @@ public class MainActivity extends Activity {
         try {
             JSONObject o = new JSONObject();
             o.put("op", op); o.put("stage", stage); o.put("i", i); o.put("n", n); o.put("done", done); o.put("total", total);
-            if ("save".equals(op)) { o.put("rid", upRid); o.put("name", upName); o.put("queue", upWait.get()); o.put("bytes", true); o.put("skip", progSkip.get()); }
+            if ("save".equals(op)) { o.put("rid", upRid); o.put("name", upName); o.put("queue", upWaiting()); o.put("bytes", true); o.put("skip", progSkip.get()); }
             String js = "window.chdProgress&&window.chdProgress(" + JSONObject.quote(o.toString()) + ")";
             runJs(js);
         } catch (Exception ignored) {}
@@ -1751,7 +1760,28 @@ public class MainActivity extends Activity {
 
     private String driveFolder(String token, String name, String parent) throws Exception {
         String id = driveFind(token, name, parent, true);
-        if (id != null) return id;
+        return id != null ? id : driveMkdir(token, name, parent);
+    }
+
+    /** 이 기록의 폴더를 만든다. 이름이 같은 폴더가 있어도 이 기록이 올린 것이 아니면 쓰지 않고 번호를 붙인다 (0.9.30~).
+     *  앱에서 지운 기록('드라이브엔 남겨두기')이나 앱을 새로 깔기 전의 기록이 남긴 폴더인데, 그대로 쓰면 그 글을 덮어쓰고
+     *  이름이 같은 사진은 올리지 않고 나머지는 '앱에서 뺀 것'으로 알고 휴지통으로 보낸다 */
+    private String driveOwnFolder(String token, String leaf, String parent, JSONObject job, boolean cut) throws Exception {
+        java.util.HashSet<String> ids = new java.util.HashSet<>();
+        JSONObject known = job.optJSONObject("files");
+        if (known != null) for (java.util.Iterator<String> it = known.keys(); it.hasNext(); ) ids.add(known.optString(it.next()));
+        for (int i = 1; ; i++) {
+            String nm = i == 1 ? leaf : leaf + " (" + i + ")", have = i > 99 ? null : driveFind(token, nm, parent, true);
+            if (have == null) return driveMkdir(token, nm, parent);
+            java.util.Collection<String> in = driveFiles(token, have).values();
+            // 비어 있거나, 이 기록이 올린 파일이 있거나, 0.9.29까지의 앱이 처음 저장하다 끊긴 것(cut)이면 이 기록의 폴더다
+            if (in.isEmpty() || !java.util.Collections.disjoint(in, ids) || cut && ids.isEmpty()) return have;
+        }
+    }
+    /** 만든 폴더 이름이 leaf이거나 leaf에 번호를 붙인 것인지 */
+    private static boolean sameLeaf(String cur, String leaf) { return cur.equals(leaf) || cur.startsWith(leaf + " (") && cur.substring(leaf.length()).matches(" \\(\\d{1,2}\\)"); }
+
+    private String driveMkdir(String token, String name, String parent) throws Exception {
         JSONObject m = new JSONObject();
         m.put("name", name);
         m.put("mimeType", "application/vnd.google-apps.folder");
@@ -1859,6 +1889,9 @@ public class MainActivity extends Activity {
         void check() throws DriveUp.Fail { if (gen != UP_GEN.get() || gone()) throw new DriveUp.Fail(DriveUp.STOP, "stopped"); }
     }
 
+    /** 마지막으로 해 본 때의 연결과, 그 연결로 잇달아 실패한 수 */
+    private static final class Tried { String net = null; int n = 0; }
+
     /** 올리는 동안의 문지기: 그만둬야 하는지, 지금 연결로 올려도 되는지 본다 */
     private final class UpGate implements DriveUp.Gate {
         final Over over;
@@ -1877,16 +1910,31 @@ public class MainActivity extends Activity {
             for (long end = now + 180_000; !netOk(); ) { if (android.os.SystemClock.elapsedRealtime() > end) throw new DriveUp.Fail(DriveUp.WAIT, "wifi"); idle.run(); nap(1000); }
             at = android.os.SystemClock.elapsedRealtime();
         }
+        private final ThreadLocal<Tried> tried = new ThreadLocal<>();
+        /** 2초, 4초, 8초 … 60초. 해 본 뒤로 연결이 달라졌으면(돌아왔거나, 와이파이로 옮겼거나, 이제야 인터넷이 됨) 더 쉬지 않고,
+         *  쉬는 시간도 처음부터 다시 센다. 막 붙은 연결은 아직 안 될 때가 많아서 폰이 확인할 때까지 3초만 기다려 준다 */
         @Override public void rest(int miss) throws DriveUp.Fail {
-            long end = android.os.SystemClock.elapsedRealtime() + Math.min(60_000L, 1000L << Math.min(6, miss)); // 2초, 4초, 8초 … 60초
-            boolean was = online();
-            while (android.os.SystemClock.elapsedRealtime() < end) {
-                if (!was) idle.run();
+            Tried t = tried.get();
+            if (t == null) tried.set(t = new Tried());
+            final long t0 = android.os.SystemClock.elapsedRealtime();
+            String cur = netNow();
+            if (t.net == null) t.net = cur;
+            t.n++;
+            final long end = t0 + Math.min(60_000L, 1000L << Math.min(6, Math.min(miss, t.n)));
+            long seen = 0; // 달라진 연결을 처음 본 때
+            while (true) {
+                final long now = android.os.SystemClock.elapsedRealtime();
+                if (cur.isEmpty()) { seen = 0; idle.run(); }
+                else if (!cur.equals(t.net)) {
+                    if (seen == 0) seen = now;
+                    if (now - t0 >= 1000 && (cur.endsWith("+") || now - seen >= 3000)) break;
+                }
+                if (now >= end) break;
                 nap(400);
-                boolean on = online();
-                if (on && !was) break; // 인터넷이 돌아왔으면 바로 이어서
-                was = on;
+                cur = netNow();
             }
+            if (!cur.isEmpty() && !cur.equals(t.net)) t.n = 0;
+            t.net = cur;
             at = 0;
             check();
         }
@@ -2004,9 +2052,11 @@ public class MainActivity extends Activity {
                 if (!nm.isEmpty()) parent = driveFolder(token, nm, parent);
             }
             String leaf = path.length() > 0 ? path.getString(path.length() - 1).replaceAll("[\\\\/]", "_").trim() : "기록";
+            //    화면이 폴더를 알게 되기 전에 끊긴 것은 앱이 적어 둔 것(upFolder)으로 잇는다
             String folder = null;
-            String knownF = job.optString("folderId", "");
-            if (!knownF.isEmpty()) {
+            final String fk = "upFolder:" + rid, jobF = job.optString("folderId", ""), madeF = appPrefs().getString(fk, "");
+            for (String knownF : new String[]{jobF, madeF}) {
+                if (folder != null || knownF.isEmpty()) continue;
                 try {
                     JSONObject fi = driveCall(token, "GET", "https://www.googleapis.com/drive/v3/files/" + knownF + "?fields=id,name,parents,trashed", null, null);
                     if (!fi.optBoolean("trashed", false)) {
@@ -2014,8 +2064,9 @@ public class MainActivity extends Activity {
                         JSONArray ps = fi.optJSONArray("parents");
                         boolean inParent = false; StringBuilder rm = new StringBuilder();
                         if (ps != null) for (int i = 0; i < ps.length(); i++) { String p = ps.optString(i); if (p.equals(parent)) inParent = true; else { if (rm.length() > 0) rm.append(','); rm.append(p); } }
-                        if (!leaf.equals(fi.optString("name")) || !inParent) {
-                            JSONObject m = new JSONObject(); m.put("name", leaf);
+                        final String cur = fi.optString("name"); final boolean same = sameLeaf(cur, leaf); // 번호를 붙여 만든 폴더는 그 이름을 그대로 둔다
+                        if (!same || !inParent) {
+                            JSONObject m = new JSONObject(); m.put("name", same ? cur : leaf);
                             String q = "?fields=id" + (inParent ? "" : "&addParents=" + parent + (rm.length() > 0 ? "&removeParents=" + rm : ""));
                             driveCall(token, "PATCH", "https://www.googleapis.com/drive/v3/files/" + folder + q, "application/json; charset=UTF-8", m.toString().getBytes(StandardCharsets.UTF_8));
                         }
@@ -2023,7 +2074,13 @@ public class MainActivity extends Activity {
                 } catch (java.io.IOException e) { throw e; // 잠깐 끊긴 것을 폴더가 없어진 것으로 알고 새로 만들면 안 된다
                 } catch (Exception e) { if (!DriveUp.HTTP.equals(upWhy(e).why)) throw e; folder = null; }
             }
-            if (folder == null) folder = driveFolder(token, leaf, parent);
+            // 올라간 것이 있는데(part) 폴더를 아무도 모르면 폴더를 적어 두지 않던 예전 앱이 하다 끊긴 것이다
+            if (folder == null) folder = driveOwnFolder(token, leaf, parent, job, jobF.isEmpty() && madeF.isEmpty() && job.optInt("part", 0) > 0);
+            if (!folder.equals(jobF)) {
+                appPrefs().edit().putString(fk, folder).commit();
+                if (ov.gone()) appPrefs().edit().remove(fk).apply(); // 그 사이 앱에서 지웠다
+            } else if (appPrefs().contains(fk)) appPrefs().edit().remove(fk).apply();
+            ov.check();
             final String folderF = folder;
             final java.util.LinkedHashMap<String, String> list = driveFiles(token, folder);
             // 2) 후기 소스 MD (이름이 바뀌었으면 예전 MD는 휴지통)
@@ -2183,10 +2240,10 @@ public class MainActivity extends Activity {
             o.put("path", path);
             o.put("files", new JSONObject(map));
             o.put("t0", job.optLong("t0", 0));
-            o.put("queue", upWait.get());
+            o.put("queue", upWaiting());
             if (guideFail) o.put("guideFail", true);
             if (gone.length() > 0) o.put("gone", gone); // 갤러리에서 원본이 지워져 못 올린 영상
-            if (upWait.get() == 0) upNoti("드라이브에 저장했어요", nmShow + (added.get() > 0 ? " · 사진/영상 " + added.get() + "개" : "") + (gone.length() > 0 ? " · 원본이 없는 영상 " + gone.length() + "개는 빠졌어요" : ""), 0, 0, false);
+            if (upWaiting() == 0) upNoti("드라이브에 저장했어요", nmShow + (added.get() > 0 ? " · 사진/영상 " + added.get() + "개" : "") + (gone.length() > 0 ? " · 원본이 없는 영상 " + gone.length() + "개는 빠졌어요" : ""), 0, 0, false);
             driveCb(true, o);
         } catch (Throwable e) {
             if (over != null && over.gone()) { driveDropped(); return; }
@@ -2208,7 +2265,7 @@ public class MainActivity extends Activity {
                     : DriveUp.FULL.equals(w.why) ? "구글 드라이브 저장 공간이 가득 찼어요. 비운 뒤 다시 저장해 주세요" : "part".equals(w.why) || m.contains("공유 폴더") ? m
                     : (m.contains("HTTP 404") && jobJson.contains("\"base\"")) ? "공유 폴더를 찾을 수 없어요. 웹 설정에서 폴더를 다시 골라 주세요" : "드라이브에 저장하지 못했어요";
             upNoti(DriveUp.NET.equals(w.why) ? "인터넷을 기다리는 중" : "드라이브 저장 실패", who + msg, 0, 0, false);
-            try { o.put("error", msg); o.put("why", w.why); o.put("rid", rid); o.put("name", name); o.put("queue", upWait.get()); } catch (Exception ignored) {}
+            try { o.put("error", msg); o.put("why", w.why); o.put("rid", rid); o.put("name", name); o.put("queue", upWaiting()); } catch (Exception ignored) {}
             driveCb(false, o);
         } finally { awake(false); }
     }
@@ -2909,6 +2966,7 @@ public class MainActivity extends Activity {
             if (!trusted) return;
             dropped.put(safeKey(key), System.currentTimeMillis()); // 파일보다 먼저: 이 기록의 저장이 줄 서 있거나 올리는 중이면 그만둔다
             if (appPrefs().getStringSet("wifiRids", new java.util.HashSet<>()).contains(key)) wifiWaitDone(key);
+            appPrefs().edit().remove("upFolder:" + key).apply(); // 같은 가게를 다시 기록하면 새 폴더에 저장한다
             ArrayList<String> us;
             synchronized (photoLock) {
                 File d = photoDirOf(key);

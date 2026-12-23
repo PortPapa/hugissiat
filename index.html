@@ -2004,7 +2004,7 @@ function recPatch(rid,fn){if(S&&PLACE&&String(PLACE.id)===String(rid)){fn(S);try
   const k='chd-memo-v2-'+rid;try{const st=JSON.parse(localStorage.getItem(k)||'null');if(st){fn(st);localStorage.setItem(k,JSON.stringify(st))}}catch(e){}return false}
 const upHas=name=>!!(S&&Array.isArray(S.upPh)&&S.upPh.includes(name));
 const upBadge=p=>{if(!upHas(p.name))return null;const i=el('i','up');i.title='드라이브에 저장됨';return i};
-window.chdUpDone=(rid,name,id)=>{const cur=recPatch(rid,st=>{st.upPh=Array.isArray(st.upPh)?st.upPh:[];if(!st.upPh.includes(name))st.upPh.push(name);if(id)(st.upIds=st.upIds||{})[name]=id;if(Array.isArray(st.lost))st.lost=st.lost.filter(x=>x!==name)});
+window.chdUpDone=(rid,name,id)=>{const cur=recPatch(rid,st=>{st.upPh=Array.isArray(st.upPh)?st.upPh:[];if(!st.upPh.includes(name))st.upPh.push(name);if(id)(st.upIds=st.upIds||{})[name]=id;else st.upCut=1;if(Array.isArray(st.lost))st.lost=st.lost.filter(x=>x!==name)});
   if(cur)document.querySelectorAll('.thumbs .th,.rv-ph,.rc-ph button').forEach(t=>{if(t.dataset.n!==name)return;if(t.closest('.rc-ph'))t.classList.add('up');else if(!t.querySelector('.up'))t.append(el('i','up'))})};
 /* 끊긴 업로드 이어서: 저장 요청을 보관했다가 끝나면 지우고, 앱으로 돌아올 때 남은 것을 다시 보낸다(이미 올라간 사진은 건너뜀) */
 function upJobs(){try{return JSON.parse(localStorage.getItem('chd-upjobs')||'{}')||{}}catch(e){return {}}}
@@ -2018,9 +2018,13 @@ function resumeUploads(){try{
     try{if(ChdNative.takeStopped)JSON.parse(ChdNative.takeStopped()||'[]').forEach(r=>{delete jobs[String(r)]})}catch(e){}
   Object.entries(jobs).forEach(([rid,j])=>{if(UPQ[rid]||!j||!j.job)return;if(Date.now()-(j.t||0)>7*864e5){delete jobs[rid];return}
     if(j.re){const J=jobFor(rid,false);if(!J){delete jobs[rid];return}j.job=JSON.stringify(J.job);delete j.re} // 끊긴 사이 순서를 바꿨다: 지금 번호로 다시 만든다
-    let jo=null;try{jo=JSON.parse(j.job)}catch(e){}UPQ[rid]={name:j.name||'',p:0,t:Date.now(),job:jo};UP_LAST=rid;n++;ChdNative.driveSave(j.job)});
+    let jo=null;try{jo=JSON.parse(j.job)}catch(e){}
+    if(jo&&jo.part===undefined&&ownDir()){jo.part=1;j.job=JSON.stringify(jo)} // 0.9.29까지의 앱에 보냈다가 끊긴 것: 앱을 올렸어도 그 폴더에 이어서
+    UPQ[rid]={name:j.name||'',p:0,t:Date.now(),job:jo};UP_LAST=rid;n++;ChdNative.driveSave(j.job)});
   setUpJobs(jobs);if(n)toast('끊겼던 드라이브 저장 '+n+'건을 이어서 해요');
 }catch(e){}}
+/* 앱 0.9.30부터는 기록의 드라이브 폴더를 앱이 기억하고, 이름만 같은 남의 폴더는 쓰지 않는다(driveOwnFolder). part: 폴더를 기억하지 않던 예전 앱이 올리다 만 것이 있는지 */
+const ownDir=()=>{try{return verGte(ChdNative.version&&ChdNative.version(),'0.9.30')}catch(e){return false}};
 const bgUp=()=>{try{return verGte(ChdNative.version&&ChdNative.version(),'0.9.17')}catch(e){return false}};
 /* 올리는 중에 멈추기(앱 0.9.28~). 옛 앱에는 멈출 길이 없어서 버튼을 보이지 않는다 */
 const stopOk=()=>{try{return IS_APP&&!!ChdNative.driveStop&&verGte(ChdNative.version&&ChdNative.version(),'0.9.28')}catch(e){return false}};
@@ -2063,6 +2067,7 @@ function jobFor(rid,mirror){
     const hold=driveHold(rid,d0);
     const job={path:base?path.slice(1):path,show:path,base,mdName:prefix+'.md',md,key:rid,rid,name,prefix,guideKey:rid,guideText:gt,folderId:d0.folder||folderFromUrl(d0.url),files:{...(d0.files||{}),...(S.upIds||{})},mirror:!!mirror&&!hold,n:PHOTOS.length,t0:Date.now(),sig};
     if(!base)delete job.base;
+    if(ownDir())job.part=(S.upPh||[]).length||S.upCut||d0.at?1:0;
     if(hold)job.hold=1;
     if(isKwP(PLACE)){const nm=kwNames(rid,prefix);if(nm)job.names=nm}
     return {job,name,sig,photos:PHOTOS.length,blogMissing:getBlogs().length>1&&!S.f.blog,synced:!!d0.at&&d0.sig===sig&&Object.keys(d0.files||{}).length+PHOTOS.filter(p=>isLost(p)&&!(d0.files||{})[p.name]).length>=PHOTOS.length,saved:!!d0.at};
@@ -2110,7 +2115,7 @@ function markDrive(rid,o,job){
     const files=o.files&&Object.keys(o.files).length?o.files:(d.files||{});
     st.drive={...d,...(job&&job.hold?{hold:1}:{}),at:Date.now(),url:o.url||d.url||'',folder:o.folder||d.folder||folderFromUrl(o.url),files,path:(job&&job.show)||o.path||(job&&job.path)||d.path,base:job?(job.base||''):(d.base||''),prefix:(job&&job.prefix)||d.prefix,
       sig:job&&(!t0||(st.updated||0)<=t0+800)?job.sig:''}; // 올리는 동안 또 고쳤으면 다음에 다시 맞춘다
-    st.upPh=Object.keys(files);delete st.upIds;if(o.gone&&o.gone.length)st.lost=o.gone.slice();else delete st.lost});
+    st.upPh=Object.keys(files);delete st.upIds;delete st.upCut;if(o.gone&&o.gone.length)st.lost=o.gone.slice();else delete st.lost});
 }
 window.chdDrive=s=>{
   let o={};try{o=JSON.parse(s)}catch(e){}
@@ -2286,7 +2291,7 @@ function movePhoto(from,to){
     {const js=upJobs(),j=js[curRid()];if(j){j.re=1;setUpJobs(js)}} // 끊겨서 남아 있는 저장은 새 번호로 다시 만든다
     if(S&&(S.upIds||S.lost)){const nn={};if(PHOTOS.length===old.length)old.forEach((n,i)=>{nn[n]=PHOTOS[i].name});const u={};Object.entries(S.upIds||{}).forEach(([n,id])=>{if(nn[n])u[nn[n]]=id});S.upIds=u;S.lost=(S.lost||[]).map(n=>nn[n]).filter(Boolean);save()}
     if(S&&S.phTaken){const t1={};old.forEach((n,i)=>{if(S.phTaken[n]&&PHOTOS[i])t1[PHOTOS[i].name]=S.phTaken[n]});S.phTaken=t1;save()}
-    if(S&&S.drive&&S.drive.files&&PHOTOS.length===old.length){const f0=S.drive.files,f1={};old.forEach((n,i)=>{if(f0[n])f1[PHOTOS[i].name]=f0[n]});S.drive.files=f1;S.upPh=Object.keys({...f1,...(S.upIds||{})});save()}else if(S&&S.upPh){S.upPh=Object.keys(S.upIds||{});save()}}
+    if(S&&S.drive&&S.drive.files&&PHOTOS.length===old.length){const f0=S.drive.files,f1={};old.forEach((n,i)=>{if(f0[n])f1[PHOTOS[i].name]=f0[n]});S.drive.files=f1;S.upPh=Object.keys({...f1,...(S.upIds||{})});save()}else if(S&&S.upPh){if(S.upPh.length&&!S.upIds)S.upCut=1;S.upPh=Object.keys(S.upIds||{});save()}}
   else{PHOTOS=arr.map((p,k)=>({...p,name:String(k+1).padStart(2,'0')+((p.name.match(/\.\w+$/)||['.jpg'])[0])}))}
   buzz(10);changed();refreshPhotoViews();toast((to+1)+'번째로 옮겼어요');
 }

@@ -110,7 +110,7 @@ final class DriveUp {
     private HttpURLConnection open(String url, String method, String tok, int readMs) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(false); // 308은 옮겨 가라는 뜻이 아니라 '여기까지 받음'
-        c.setConnectTimeout(20_000);
+        c.setConnectTimeout(15_000);
         c.setReadTimeout(readMs);
         c.setRequestMethod(method);
         c.setRequestProperty("Authorization", "Bearer " + tok);
@@ -121,7 +121,7 @@ final class DriveUp {
     /** 1) 올릴 주소 받기 */
     private Res begin(String tok, String folder, String name, String mime, long total) throws IOException {
         byte[] meta = ("{\"name\":" + quote(name) + ",\"parents\":[" + quote(folder) + "]}").getBytes(StandardCharsets.UTF_8);
-        HttpURLConnection c = open(api + "/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id", "POST", tok, 60_000);
+        HttpURLConnection c = open(api + "/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id", "POST", tok, 30_000);
         c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
         c.setRequestProperty("X-Upload-Content-Type", mime);
         c.setRequestProperty("X-Upload-Content-Length", String.valueOf(total));
@@ -132,7 +132,7 @@ final class DriveUp {
 
     /** 2) 어디까지 받았는지 물어보기 */
     private Res ask(String tok, String url, long total) throws IOException {
-        HttpURLConnection c = open(url, "PUT", tok, 60_000);
+        HttpURLConnection c = open(url, "PUT", tok, 30_000);
         c.setRequestProperty("Content-Range", "bytes */" + total);
         c.setFixedLengthStreamingMode(0);
         c.getOutputStream().close();
