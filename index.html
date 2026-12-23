@@ -1940,7 +1940,7 @@ const isLost=(p,st)=>{const x=st||S;return !!(x&&Array.isArray(x.lost)&&x.lost.i
 function vMark(t,p,short,st){if(!p.video)return;const no=isLost(p,st);if(no)t.classList.add('lost');t.append(el('i','vb'+(no?' no':''),no?'원본 없음':short?'▶':'▶ 영상'))}
 window.chdLost=(rid,name)=>{if(recPatch(rid,st=>{st.lost=[...new Set([...(st.lost||[]),name])]}))refreshPhotoViews()};
 function phNote(){const lost=PHOTOS.filter(p=>isLost(p)).length,link=PHOTOS.some(p=>p.link&&!p.up&&!upHas(p.name)&&!isLost(p)),a=[];
-  if(lost)a.push('원본이 없는 영상 '+lost+'개는 드라이브에 올릴 수 없어요. 갤러리 휴지통에서 되살리거나 여기서 빼 주세요.');
+  if(lost)a.push('원본이 없는 영상 '+lost+'개는 드라이브에 올릴 수 없어요. 갤러리에 아직 있으면 빼고 다시 넣고, 지웠으면 갤러리 휴지통에서 되살려 주세요.');
   if(link)a.push('영상은 갤러리 원본에 연결돼 있어요. 드라이브에 저장할 때까지 갤러리에서 지우지 마세요.');
   if(!a.length)return null;const n=el('div','e-tip ph-note');a.forEach(t=>n.append(el('div','',t)));return n}
 /* 사진 빼기: 바로 빼고 5초 동안 되돌리기 (파일은 5초 뒤에 지움). 화면은 그 자리 그대로 */
