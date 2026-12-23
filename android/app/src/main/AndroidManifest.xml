@@ -12,6 +12,8 @@
     <!-- 앱을 나가도 드라이브 저장을 끝까지: 업로드하는 동안만 알림과 함께 돈다 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- 올리는 동안만 폰이 잠들지 않게 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 와이파이에서만 올리기: 연결 종류 확인 -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
