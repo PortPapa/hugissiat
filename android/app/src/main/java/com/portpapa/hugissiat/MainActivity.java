@@ -960,10 +960,12 @@ public class MainActivity extends Activity {
     }
 
     private File photoDirOf(String key) {
-        File d = new File(getFilesDir(), "photos/" + safeKey(key));
+        File d = photoPath(key);
         d.mkdirs();
         return d;
     }
+    /** 읽기만 할 때: 지운 기록의 빈 폴더를 다시 만들지 않는다 */
+    private File photoPath(String key) { return new File(getFilesDir(), "photos/" + safeKey(key)); }
 
     private File photoDir() {
         return photoDirOf(photoKey);
@@ -974,7 +976,7 @@ public class MainActivity extends Activity {
     }
 
     private File[] photoFilesOf(String key) {
-        File[] fs = photoDirOf(key).listFiles(f -> f.isFile() && !f.getName().startsWith("."));
+        File[] fs = photoPath(key).listFiles(f -> f.isFile() && !f.getName().startsWith("."));
         if (fs == null) return new File[0];
         Arrays.sort(fs, (a, b) -> a.getName().compareTo(b.getName()));
         return fs;
@@ -1031,7 +1033,7 @@ public class MainActivity extends Activity {
             if (p.length < 2) return null;
             String name = java.net.URLDecoder.decode(p[1], "UTF-8");
             if (name.contains("/") || name.contains("..")) return null;
-            File src = new File(photoDirOf(p[0]), name);
+            File src = new File(photoPath(p[0]), name);
             if (!src.isFile()) return null;
             if (!thumb) {
                 String ext = name.replaceAll("^.*\\.", "").toLowerCase(java.util.Locale.ROOT);
@@ -1164,8 +1166,8 @@ public class MainActivity extends Activity {
 
     private String photosJson() {
         JSONArray a = new JSONArray();
-        final java.util.HashMap<String, Long> fr = freedOf(photoDir());
-        final java.util.HashMap<String, Links.L> lk = Links.read(photoDir());
+        final java.util.HashMap<String, Long> fr = freedOf(photoPath(photoKey));
+        final java.util.HashMap<String, Links.L> lk = Links.read(photoPath(photoKey));
         for (File f : photoFiles()) {
             try {
                 JSONObject o = new JSONObject();
