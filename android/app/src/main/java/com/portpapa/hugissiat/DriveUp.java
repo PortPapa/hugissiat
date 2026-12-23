@@ -25,8 +25,10 @@ final class DriveUp {
     /** 올리던 주소를 기억하는 곳 */
     interface Mem { String get(String key); void put(String key, String url); void drop(String key); }
     interface Prog { void on(long sent); }
+    /** 폰이 지금 쓰는 인터넷 연결의 이름표. 끊겨 있으면 "" */
+    interface Net { String net(); }
     /** 멈추기와 기다리기. check는 계속해도 되는지, rest는 끊긴 뒤 다시 해 보기 전에 잠깐 쉬기 */
-    interface Gate { void check() throws Fail; void rest(int miss) throws Fail; }
+    interface Gate extends Net { void check() throws Fail; void rest(int miss) throws Fail; }
 
     /** 못 올린 까닭 */
     static final String STOP = "stop", WAIT = "wait", AUTH = "auth", FULL = "full", GONE = "gone", NET = "net", HTTP = "http";
@@ -47,6 +49,8 @@ final class DriveUp {
     int maxMiss = 8;
     /** 이만큼 동안 한 바이트도 못 보내면 연결을 끊고 다시 잇는다 (신호가 사라져도 폰은 한참 모를 수 있다) */
     long stallMs = 60_000;
+    /** 그 사이 폰의 인터넷이 끊겼거나 다른 연결로 바뀌었으면 이만큼만 기다린다 */
+    long movedMs = 4_000;
 
     DriveUp(String api, Auth auth, Mem mem, Gate gate) { this.api = api; this.auth = auth; this.mem = mem; this.gate = gate; }
 
@@ -126,8 +130,12 @@ final class DriveUp {
         c.setRequestProperty("X-Upload-Content-Type", mime);
         c.setRequestProperty("X-Upload-Content-Length", String.valueOf(total));
         c.setFixedLengthStreamingMode(meta.length);
-        try (OutputStream os = c.getOutputStream()) { os.write(meta); }
-        return read(c);
+        Watch w = new Watch(c, gate, stallMs, movedMs);
+        try {
+            try (OutputStream os = c.getOutputStream()) { os.write(meta); }
+            w.sent();
+            return read(c);
+        } finally { w.done(); }
     }
 
     /** 2) 어디까지 받았는지 물어보기 */
@@ -135,8 +143,12 @@ final class DriveUp {
         HttpURLConnection c = open(url, "PUT", tok, 30_000);
         c.setRequestProperty("Content-Range", "bytes */" + total);
         c.setFixedLengthStreamingMode(0);
-        c.getOutputStream().close();
-        return read(c);
+        Watch w = new Watch(c, gate, stallMs, movedMs);
+        try {
+            c.getOutputStream().close();
+            w.sent();
+            return read(c);
+        } finally { w.done(); }
     }
 
     /** 3) from부터 끝까지 보내기. 메모리에 통째로 올리지 않는다 */
@@ -152,7 +164,7 @@ final class DriveUp {
             c.setRequestProperty("Content-Type", mime);
             if (from > 0) c.setRequestProperty("Content-Range", "bytes " + from + "-" + (total - 1) + "/" + total);
             c.setFixedLengthStreamingMode(total - from);
-            w = new Watch(c);
+            w = new Watch(c, gate, stallMs, movedMs);
             OutputStream os = c.getOutputStream();
             byte[] b = new byte[65536];
             long off = from;
@@ -164,31 +176,44 @@ final class DriveUp {
                 if (n <= 0) throw new Fail(GONE, "원본이 짧아짐 " + off + "/" + total);
                 os.write(b, 0, n);
                 off += n;
-                w.at = System.nanoTime();
+                w.tick();
                 if (p != null) p.on(off);
             }
             os.close();
-            w.off = true; // 다 보냈으면 답을 기다리는 시간은 재지 않는다
+            w.sent();
             return read(c);
         } catch (IOException e) {
             if (c != null) c.disconnect();
             throw e;
         } finally {
-            if (w != null) w.off = true;
+            if (w != null) w.done();
             try { in.close(); } catch (Exception ignored) {}
         }
     }
 
-    /** 보내기가 멈춰 있으면 연결을 끊는다. 그러면 막혀 있던 쓰기가 풀리고 다시 이어서 한다 */
-    private final class Watch extends Thread {
-        final HttpURLConnection c;
-        volatile long at = System.nanoTime();
-        volatile boolean off = false;
-        Watch(HttpURLConnection c) { super("up-watch"); this.c = c; setDaemon(true); start(); }
+    /** 요청 하나를 지켜보다가, 멈춰 있으면 연결을 끊는다. 그러면 막혀 있던 쓰기와 읽기가 풀리고 다시 할 수 있다.
+     *  - 보내는 중에 stallMs 동안 한 바이트도 못 보냈을 때
+     *  - 그 사이 폰의 인터넷이 끊겼거나 다른 연결로 바뀌었는데 movedMs 동안 조용할 때. 와이파이와 LTE를 오가거나 비행기 모드를
+     *    껐다 켜면, 예전 연결이 오류도 없이 멈춰 있을 때가 많다. 이미 다 보내고 답을 기다리는 중이면 세 배를 기다려 준다 */
+    static final class Watch extends Thread {
+        private final HttpURLConnection c;
+        private final Net net;
+        private final String was;
+        private final long stallMs, movedMs;
+        private volatile long at = System.nanoTime();
+        private volatile boolean off = false, sent = false;
+        Watch(HttpURLConnection c, Net net, long stallMs, long movedMs) { super("up-watch"); this.c = c; this.net = net; this.stallMs = stallMs; this.movedMs = movedMs; was = net.net(); setDaemon(true); start(); }
+        /** 조금 보냈다 */
+        void tick() { at = System.nanoTime(); }
+        /** 다 보냈다. 답을 기다리는 시간은 재지 않는다 */
+        void sent() { tick(); sent = true; }
+        void done() { off = true; }
         @Override public void run() {
             while (!off) {
-                try { Thread.sleep(Math.max(50, Math.min(5000, stallMs / 4))); } catch (InterruptedException e) { return; }
-                if (!off && System.nanoTime() - at > stallMs * 1_000_000L) { off = true; try { c.disconnect(); } catch (Exception ignored) {} }
+                try { Thread.sleep(Math.max(50, Math.min(1000, Math.min(stallMs, movedMs) / 4))); } catch (InterruptedException e) { return; }
+                final long ms = (System.nanoTime() - at) / 1_000_000L;
+                if (off) return;
+                if (!sent && ms > stallMs || ms > (sent ? movedMs * 3 : movedMs) && !net.net().equals(was)) { off = true; try { c.disconnect(); } catch (Exception ignored) {} }
             }
         }
     }

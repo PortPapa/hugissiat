@@ -113,6 +113,8 @@ public class MainActivity extends Activity {
             return n + (nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? "+" : "");
         } catch (Exception e) { return "?"; }
     }
+    /** 지금 연결의 이름표(인터넷이 되는지는 빼고). 없으면 "" */
+    private String netId() { String n = netNow(); return n.endsWith("+") ? n.substring(0, n.length() - 1) : n; }
     /** 인터넷이 오래 끊겨서 올리기를 그만뒀는지. 다시 연결되면 화면에 알려 이어서 한다 (0.9.30~) */
     private static volatile boolean netWait = false;
     private void wifiWaitAdd(String rid) {
@@ -1718,23 +1720,27 @@ public class MainActivity extends Activity {
         } else {
             c.setRequestMethod(method);
         }
+        final DriveUp.Watch w = new DriveUp.Watch(c, this::netId, 60_000, 8_000);
+        try { return driveSend(c, w, ctype, body, cb); } finally { w.done(); }
+    }
+
+    private JSONObject driveSend(HttpURLConnection c, DriveUp.Watch w, String ctype, byte[] body, Bytes cb) throws Exception {
         if (body != null) {
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", ctype);
             c.setFixedLengthStreamingMode(body.length);
             try (OutputStream os = c.getOutputStream()) {
-                if (cb == null) os.write(body);
-                else {
-                    int off = 0;
-                    while (off < body.length) {
-                        int len = Math.min(32768, body.length - off);
-                        os.write(body, off, len);
-                        off += len;
-                        cb.on(off);
-                    }
+                int off = 0;
+                while (off < body.length) {
+                    int len = Math.min(32768, body.length - off);
+                    os.write(body, off, len);
+                    off += len;
+                    w.tick();
+                    if (cb != null) cb.on(off);
                 }
             }
         }
+        w.sent();
         int code = c.getResponseCode();
         InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -1910,6 +1916,7 @@ public class MainActivity extends Activity {
             for (long end = now + 180_000; !netOk(); ) { if (android.os.SystemClock.elapsedRealtime() > end) throw new DriveUp.Fail(DriveUp.WAIT, "wifi"); idle.run(); nap(1000); }
             at = android.os.SystemClock.elapsedRealtime();
         }
+        @Override public String net() { return netId(); }
         private final ThreadLocal<Tried> tried = new ThreadLocal<>();
         /** 2초, 4초, 8초 … 60초. 해 본 뒤로 연결이 달라졌으면(돌아왔거나, 와이파이로 옮겼거나, 이제야 인터넷이 됨) 더 쉬지 않고,
          *  쉬는 시간도 처음부터 다시 센다. 막 붙은 연결은 아직 안 될 때가 많아서 폰이 확인할 때까지 3초만 기다려 준다 */
@@ -1998,6 +2005,16 @@ public class MainActivity extends Activity {
 
     /** 기록 하나를 드라이브와 맞춘다: 폴더(이름·위치), 후기 소스 MD, 사진·영상(새로 올리기·이름 맞추기·빠진 건 휴지통), 가이드 */
     private void driveUpload(String token, String jobJson) {
+        for (int k = 0; driveUpload1(token, jobJson, k < 2); k++) {
+            awake(!UploadService.resting);
+            final int g = upGenRun; // 기다리는 동안 멈추기를 누르면 바로 다시 들어가서 멈춤으로 끝낸다
+            for (long end = android.os.SystemClock.elapsedRealtime() + (5000L << k); android.os.SystemClock.elapsedRealtime() < end && g == UP_GEN.get(); )
+                try { Thread.sleep(300); } catch (InterruptedException e) { break; }
+        }
+    }
+
+    /** true: 조금 있다가 처음부터 다시 훑어야 한다(올라간 것은 건너뛴다). retry가 false면 그러지 않고 실패로 알린다 */
+    private boolean driveUpload1(String token, String jobJson, boolean retry) {
         final int gen0 = upGenRun; // 이 업로드가 시작할 때의 번호. 달라지면 사용자가 멈춘 것
         String rid = "", name = "";
         Over over = null;
@@ -2246,9 +2263,11 @@ public class MainActivity extends Activity {
             if (upWaiting() == 0) upNoti("드라이브에 저장했어요", nmShow + (added.get() > 0 ? " · 사진/영상 " + added.get() + "개" : "") + (gone.length() > 0 ? " · 원본이 없는 영상 " + gone.length() + "개는 빠졌어요" : ""), 0, 0, false);
             driveCb(true, o);
         } catch (Throwable e) {
-            if (over != null && over.gone()) { driveDropped(); return; }
-            if (gen0 != UP_GEN.get()) { driveStopped(rid, name); return; }
+            if (over != null && over.gone()) { driveDropped(); return false; }
+            if (gen0 != UP_GEN.get()) { driveStopped(rid, name); return false; }
             final DriveUp.Fail w = upWhy(e);
+            // 인터넷은 되는데 요청 하나가 끊겼다: 와이파이와 LTE가 바뀌는 사이였거나 드라이브가 잠깐 답이 없던 것
+            if (retry && DriveUp.NET.equals(w.why) && online()) return true;
             final String who = name.isEmpty() ? "" : name + " · ";
             JSONObject o = new JSONObject();
             if (DriveUp.WAIT.equals(w.why)) { // 와이파이가 끊겼다: 다시 붙으면 이어서 한다
@@ -2256,7 +2275,7 @@ public class MainActivity extends Activity {
                 upNoti("와이파이를 기다리는 중", who + "연결되면 이어서 올려요", 0, 0, false);
                 try { o.put("op", "wait"); o.put("rid", rid); o.put("name", name); } catch (Exception ignored) {}
                 driveCb(false, o);
-                return;
+                return false;
             }
             String m = String.valueOf(e.getMessage());
             if (DriveUp.AUTH.equals(w.why)) appPrefs().edit().putBoolean("drive", false).apply();
@@ -2268,6 +2287,7 @@ public class MainActivity extends Activity {
             try { o.put("error", msg); o.put("why", w.why); o.put("rid", rid); o.put("name", name); o.put("queue", upWaiting()); } catch (Exception ignored) {}
             driveCb(false, o);
         } finally { awake(false); }
+        return false;
     }
     /** 올리기 시작한 사진의 지금 이름. 그 사이 순서를 바꿨으면 바뀐 이름, 앱에서 뺐으면 null.
         뺀 번호에 새 사진이 들어왔을 수 있어서 이름만 보지 않고 크기와 고친 때까지 본다 */
