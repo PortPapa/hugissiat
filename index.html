@@ -2080,9 +2080,9 @@ function saveDrive(){
   if(!canDrive()){toast('앱을 최신 버전으로 업데이트해 주세요');return}
   if(!PLACE)return;
   const rid=curRid();
+  Object.keys(UPQ).forEach(k=>{if(Date.now()-(UPQ[k].t||0)>20*60e3)delete UPQ[k]}); // 20분 동안 아무 소식이 없는 저장은 끊긴 것: 다시 누르면 새로 한다
   if(UPQ[rid]){toast('이 기록은 지금 저장하는 중이에요');return}
   if(getBlogs().length>1&&!S.f.blog){toast('어느 블로그 글인지 골라 주세요');campSheet(()=>{if(S.f.blog)saveDrive()});return}
-  Object.keys(UPQ).forEach(k=>{if(Date.now()-(UPQ[k].t||0)>20*60e3)delete UPQ[k]});
   const bg=bgUp(),b=$('#btnDrive');
   if(b){b.disabled=!bg;driveLbl('저장하는 중…')}
   const J=jobFor(rid,bg);if(!J)return;
