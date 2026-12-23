@@ -1779,7 +1779,9 @@ public class MainActivity extends Activity {
         for (int i = 1; ; i++) {
             String nm = i == 1 ? leaf : leaf + " (" + i + ")", have = i > 99 ? null : driveFind(token, nm, parent, true);
             if (have == null) return driveMkdir(token, nm, parent);
-            java.util.Collection<String> in = driveFiles(token, have).values();
+            java.util.HashMap<String, String> inF = new java.util.HashMap<>();
+            driveFiles(token, have, inF);
+            java.util.Set<String> in = inF.keySet();
             // 비어 있거나, 이 기록이 올린 파일이 있거나, 0.9.29까지의 앱이 처음 저장하다 끊긴 것(cut)이면 이 기록의 폴더다
             if (in.isEmpty() || !java.util.Collections.disjoint(in, ids) || cut && ids.isEmpty()) return have;
         }
@@ -1817,7 +1819,9 @@ public class MainActivity extends Activity {
     }
 
     /** 폴더 안 파일들: 이름 → id (하위 폴더 제외) */
-    private java.util.LinkedHashMap<String, String> driveFiles(String token, String parent) throws Exception {
+    private java.util.LinkedHashMap<String, String> driveFiles(String token, String parent) throws Exception { return driveFiles(token, parent, new java.util.HashMap<>()); }
+    /** byId에는 id → 이름을 적는다. 순서를 바꿔 이름을 고치다 끊기면 이름이 같은 파일이 둘일 수 있는데, 이름 → id에는 하나만 남는다 */
+    private java.util.LinkedHashMap<String, String> driveFiles(String token, String parent, java.util.Map<String, String> byId) throws Exception {
         java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
         String page = null;
         do {
@@ -1825,7 +1829,7 @@ public class MainActivity extends Activity {
             JSONObject r = driveCall(token, "GET", "https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=nextPageToken,files(id,name)&spaces=drive&q=" + q
                     + (page != null ? "&pageToken=" + URLEncoder.encode(page, "UTF-8") : ""), null, null);
             JSONArray a = r.optJSONArray("files");
-            if (a != null) for (int i = 0; i < a.length(); i++) m.put(a.getJSONObject(i).optString("name"), a.getJSONObject(i).optString("id"));
+            if (a != null) for (int i = 0; i < a.length(); i++) { JSONObject f = a.getJSONObject(i); m.put(f.optString("name"), f.optString("id")); byId.put(f.optString("id"), f.optString("name")); }
             page = r.optString("nextPageToken", null);
             if (page != null && page.isEmpty()) page = null;
         } while (page != null);
@@ -2099,7 +2103,8 @@ public class MainActivity extends Activity {
             } else if (appPrefs().contains(fk)) appPrefs().edit().remove(fk).apply();
             ov.check();
             final String folderF = folder;
-            final java.util.LinkedHashMap<String, String> list = driveFiles(token, folder);
+            final java.util.HashMap<String, String> byId = new java.util.HashMap<>();
+            final java.util.LinkedHashMap<String, String> list = driveFiles(token, folder, byId);
             // 2) 후기 소스 MD (이름이 바뀌었으면 예전 MD는 휴지통)
             String mdName = job.optString("mdName", "후기 소스.md").replaceAll("[\\\\/:*?\"<>|]", "_");
             ov.check();
@@ -2144,8 +2149,6 @@ public class MainActivity extends Activity {
             JSONObject known = job.optJSONObject("files");
             final JSONObject names = job.optJSONObject("names"); // {"01.jpg":"2025-09-14 카시트 01"} (0.9.29~, 키워드 기록)
             final java.util.concurrent.ConcurrentHashMap<String, String> map = new java.util.concurrent.ConcurrentHashMap<>();
-            final java.util.HashMap<String, String> byId = new java.util.HashMap<>();
-            for (java.util.Map.Entry<String, String> e : list.entrySet()) byId.put(e.getValue(), e.getKey());
             final java.util.HashSet<String> mine = new java.util.HashSet<>(); // 앱이 다른 사진 것으로 알고 있는 파일은 이름이 같아도 쓰지 않는다
             if (known != null) for (File f : photos) { String x = known.optString(f.getName(), ""); if (byId.containsKey(x)) mine.add(x); }
             final long[] part = new long[pn];
