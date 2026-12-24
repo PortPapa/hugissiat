@@ -717,6 +717,16 @@ button.acc{margin-bottom:0;overflow:visible}
 @keyframes flsway{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 @keyframes flhead{from{transform:rotate(8deg) scale(1)}50%{transform:rotate(0deg) scale(1.06)}to{transform:rotate(-8deg) scale(1)}}
 @media (prefers-reduced-motion:reduce){.fl-sway,.fl-head{animation:none!important}}
+/* [입체 꽃 시작] */
+/* ---------- 입체 꽃: 그림(svg) 자리에 3D로 그린 캔버스를 얹는다. 연속 테두리(금색·도는 금빛·무지개)는 원판 테두리로 그린다 ---------- */
+.f3{position:relative;isolation:isolate}.f3:not(.f3in){background:none!important}
+.f3:not(.f3in)>svg{display:none}.f3in>canvas{animation:f3in .36s ease-out both}@keyframes f3in{from{opacity:0;transform:scale(.86)}}
+.f3>canvas{position:absolute;left:-21%;top:-21%;width:142%;height:142%;max-width:none;pointer-events:none;z-index:1}
+.av.f3.f3,.gd-av.f3.f3{box-shadow:none}.av.f3.f3.on{box-shadow:0 0 0 2.5px var(--acc)}.av.f3::before,.gd-av.f3::before{display:none!important}.av.f3::after{z-index:2}
+.av.pop>canvas{animation:avpop .8s ease-out}
+.bl-av{position:relative;width:120px;height:120px}.bl-av>svg{overflow:visible}.bl-av.f3>canvas{left:-14px;top:-14px;width:148px;height:148px;animation:grow .6s cubic-bezier(.2,1.4,.4,1)}
+@media (prefers-reduced-motion:reduce){.av.pop>canvas,.bl-av.f3>canvas{animation:none}}
+/* [입체 꽃 끝] */
 .fchip.fheart{gap:4px;padding-left:10px}.fchip.fheart svg{width:15px;height:15px;display:block;color:#E26D8A;flex:none}.fchip.fheart.on svg{color:#fff}
 .rec-fav{display:inline-block;width:13px;height:13px;margin-left:5px;vertical-align:-1.5px;color:#E26D8A}.rec-fav svg{width:100%;height:100%;display:block}
 .pb-pv img{display:block;max-width:100%;max-height:120px;border-radius:12px;margin:8px 0 0;border:1px solid var(--line)}.pb-st{margin:6px 2px 10px;min-height:1em}
@@ -3066,7 +3076,7 @@ function easyCards(){
   cards.push({id:'done',src:'끝',get q(){return doneTitle()},done:true,body:b=>{
     const sm=doneSum();if(sm.a||(sm.p&&sm.m))b.append(el('div','done-sum',sm.text));
     if(!sm.a){const r=el('div','done-ans');r.append(btnEl('첫 질문부터 답하기','',()=>goStep(0)));b.append(r)}
-    const bl=el('div','bloom grow');{const g=growNow();bl.innerHTML=flowerSvg(g.mo,g.st);bl.append(growTrack(g,!S.posted),el('div','gt-msg',doneMsg(g)))}
+    const bl=el('div','bloom grow');{const g=growNow();const bf=el('div','bl-av');bf.innerHTML=flowerSvg(g.mo,g.st);F3.put(bf,104,g.mo,g.st,g.sk);bl.append(bf,growTrack(g,!S.posted),el('div','gt-msg',doneMsg(g)))}
     b.append(bl);if(!NO_CONFETTI&&sm.a)confetti();
     if(PHOTOS.length){const row=el('div','pile-row');const pile=el('button','pile');pile.type='button';pile.setAttribute('aria-label','사진/영상 '+PHOTOS.length+'개 보기');
       PHOTOS.slice(-3).forEach((p,i,a)=>{const im=document.createElement('img');im.src=p.thumb;im.alt='';im.className='p'+(a.length-1-i);pile.append(im)});
@@ -3583,6 +3593,175 @@ function recordMenu(r){openAct(b=>{
   }
   g.flowerSvg = flowerSvg; g.FLOWER_NAME = NAME;
 })(typeof window !== 'undefined' ? window : globalThis);
+/* [입체 꽃 코드 시작] */
+/* ---------- 입체 꽃: 씨앗부터 달마다 다른 꽃까지 진짜 3D로 그린다(WebGL2, 외부 파일 없음). 못 그리는 폰에서는 flowerSvg 그림이 그대로 보인다 ----------
+   F3D.start(됨, 끊김) → 준비, F3D.draw(캔버스, 달, 단계, {fx, fy, t, amp, rim}) → 그렸으면 true. fx·fy 기울기 -1~1, amp 살랑임 0~1, rim 테두리 0 흰색 1 금색 2 도는 금빛 3 무지개 */
+const F3D = (() => {
+  const RAD = Math.PI / 180, R = 1.42, D = 4.2, SM = 1024, HS = .65;
+  let hi = true, gl = null, cv = null, U = null, FB = null, ST = null, plane = null, cache = {};
+  const hex = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2)), col = c => typeof c === 'string' ? hex(c) : c;
+  const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+  const rx = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c]; };
+  const ry = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c]; };
+  const rz = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]]; };
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), nor = a => mul(a, 1 / (len(a) || 1));
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, jit = k => (rnd() * 2 - 1) * k;
+  /* 재질 m = [그늘, 광택, 비침, 잎맥], 종류 k: 0 줄기·잎, 1 꽃 머리, 2 원판 면, 3 원판 테두리 */
+  const vert = (M, p, n, c, m, u, v, k) => { M.p.push(p[0], p[1], p[2]); M.n.push(n[0], n[1], n[2]); M.c.push(c[0], c[1], c[2]); M.m.push(m[0], m[1], m[2], m[3]); M.u.push(u, v, k); };
+  const weave = (M, b0, nu, na) => { for (let i = 0; i < nu; i++) for (let j = 0; j < na; j++) { const a = b0 + i * (na + 1) + j, b = a + na + 1; M.i.push(a, b, a + 1, b, b + 1, a + 1); } };
+
+  /* 도톰한 꽃잎: 가운데 면 S(u, v)를 만들고 앞뒤로 두께를 준다 */
+  const sheet = (M, S, o, k) => {
+    const nu = hi ? (o.nu || 13) + 4 : Math.min(o.nu || 9, 9), na = hi ? (o.na || 14) + (o.na ? 4 : 12) : Math.min(o.na || 10, 10), nv = na >> 1, T = o.T || .05, pf = o.puff == null ? .7 : o.puff, m0 = o.m || [1, .5, .5, 0], g = [], us = [], N = [], b0 = M.p.length / 3;
+    for (let i = 0; i <= nu; i++) { const u = 1 - Math.pow(1 - i / nu, 1.5); us.push(u); const r = []; for (let j = 0; j <= nv; j++) r.push(S(u, Math.cos(Math.PI * j / nv))); g.push(r); }
+    for (let i = 0; i <= nu; i++) { const r = []; for (let j = 0; j <= nv; j++) { const du = sub(g[Math.min(nu, i + 1)][j], g[Math.max(0, i - 1)][j]), dv = sub(g[i][Math.max(0, j - 1)], g[i][Math.min(nv, j + 1)]), c = cross(dv, du); r.push(len(c) < 1e-7 ? null : [nor(c), nor(dv), nor(du)]); } N.push(r); }
+    const at = (i, j) => N[i][j] || (N[i ? i - 1 : 1] || [])[j] || N[Math.min(nu - 1, 2)][j] || N[nu >> 1][nv >> 1];
+    for (let i = 0; i <= nu; i++) { const u = us[i], th = T * Math.sqrt(Math.max(0, 1 - Math.pow(u, 7))) * (.35 + .65 * Math.min(1, u * 4));
+      for (let j = 0; j <= na; j++) { const a = Math.PI * j / nv, v = Math.cos(a), s = Math.sin(a), q = j <= nv ? j : na - j, [n, ev, eu] = at(i, q), w = v * v * v * Math.abs(v) * pf, z = Math.pow(u, 9) * pf * .8;
+        vert(M, add(g[i][q], mul(n, th * s)), nor(add(mul(n, Math.abs(s) < 1e-6 ? 0 : s), add(mul(ev, w || v * 1e-3), mul(eu, z)))), o.c(u, v), [m0[0] * (.45 + .55 * ss(0, .5, u)), m0[1], m0[2], m0[3]], u, v, k); } }
+    weave(M, b0, nu, na);
+  };
+  /* 둥근 알갱이(hp를 주면 꽃 머리와 같이 기운다)와 줄기 */
+  const ball = (M, c, r, colr, m, k, nu = 7, na = 10, hp = p => p) => { const s = Array.isArray(r) ? r : [r, r, r], C = col(colr), b0 = M.p.length / 3; for (let i = 0; i <= nu; i++) for (let j = 0; j <= na; j++) { const t = i / nu * Math.PI, a = j / na * Math.PI * 2, d = [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), Math.cos(t)], p = [c[0] + s[0] * d[0], c[1] + s[1] * d[1], c[2] + s[2] * d[2]], q = hp(p); vert(M, q, nor(sub(hp([p[0] + d[0] / s[0], p[1] + d[1] / s[1], p[2] + d[2] / s[2]]), q)), C, m, i / nu, Math.cos(a), k); } weave(M, b0, nu, na); };
+  const tube = (M, pts, r0, r1, colr, m, k) => { const C = col(colr), nu = 10, na = 9, b0 = M.p.length / 3, at = u => { const e = u * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(e)), t = e - i, a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)]; return b.map((_, q) => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t)); };
+    for (let i = 0; i <= nu; i++) { const u = i / nu, p = at(u), d = nor(sub(at(Math.min(1, u + .02)), at(Math.max(0, u - .02)))), x = nor(cross(d, Math.abs(d[2]) > .9 ? [0, 1, 0] : [0, 0, 1])), y = cross(x, d), r = r0 + (r1 - r0) * u; for (let j = 0; j <= na; j++) { const a = j / na * Math.PI * 2, n = add(mul(x, Math.cos(a)), mul(y, Math.sin(a))); vert(M, add(p, mul(n, r)), n, C, m, u, 0, k); } } weave(M, b0, nu, na); };
+
+  /* 꽃잎 모양: l 길이, w 폭, e 세운 각도, up 가운데 들림, tip 끝이 휨, cup 옆이 들림, under 밑으로 들어가는 쪽, fold 가운데 접힘, r0 가운데에서 띄움 */
+  const SHAPE = {
+    round: t => [3 * t * (1 - t), .75 * (1 - t) * (1 - t) * t + 2.76 * (1 - t) * t * t + t * t * t],
+    wide: t => [3.24 * t * (1 - t), .9 * (1 - t) * (1 - t) * t + 2.94 * (1 - t) * t * t + t * t * t],
+    point: t => [2.1 * t * (1 - t) * (1.15 - .3 * t), t],
+    notch: t => [3 * t * (1 - t) + .34 * t * t * t, .9 * (1 - t) * (1 - t) * t + 2.88 * (1 - t) * t * t + t * t * t],
+    teeth: t => [2.2 * t * (1 - t) + .74 * t * t * t, .9 * (1 - t) * (1 - t) * t + 2.76 * (1 - t) * t * t + t * t * t]
+  };
+  const petal = (M, o, place, k = 1) => { const { l, w, sh = 'round', e = 0, up = .1, tip = 0, cup = .12, fold = 0, r0 = .06, twist = 0, under = 1 } = o, A = SHAPE[sh], er = e * RAD;
+    sheet(M, (t, v) => { const [W, Y] = A(t), x = v * W * w; let y = Y * l; if (sh === 'notch') y -= l * .19 * ss(.5, 1, t) * Math.pow(1 - Math.abs(v), 1.4); if (sh === 'teeth') y -= l * .075 * ss(.7, 1, t) * (.5 - .5 * Math.cos(v * Math.PI * 3));
+      let p = [x, y, up * Math.sin(Math.PI * t) * l + tip * t * t * t * l + cup * v * v * W * w * (v > 0 ? 1 : under) + fold * (Math.sqrt(v * v + .03) - .17) * W * w]; if (twist) p = ry(p, twist * t); p[1] += r0; return place(rx(p, er)); }, o, k); };
+  /* 감싸는 꽃잎(장미): 가운데 축을 둘러 서고 끝이 바깥으로 말린다 */
+  const wrap = (M, o, hp) => { const { a0, ph, r0 = .06, r1, h, lip = 0, drop = 0, z = 0 } = o, A0 = a0 * RAD, PH = ph * RAD;
+    sheet(M, (u, v) => { const q = u * (1 - .20 * Math.pow(Math.abs(v), 3)), a = A0 - v * PH * (.5 + .5 * Math.sqrt(u)), r = r0 + (r1 - r0) * Math.pow(q, .75) + lip * Math.pow(q, 6) + .05 * v * u; return hp([r * Math.cos(a), r * Math.sin(a), z + h * q - drop * Math.pow(q, 6)]); }, o, 1); };
+  const HC = [0, .24, .44], BC = [0, .13, .35]; // 꽃 머리 자리, 봉오리 자리
+  const headPlace = (pitch = -14, yaw = -7, s = HS, c = HC) => p => add(c, mul(ry(rx(p, pitch * RAD), yaw * RAD), s));
+  const grad = (a, b, k0 = 0, k1 = 1) => { const A = col(a), B = col(b); return u => mix(A, B, ss(k0, k1, u)); };
+  const ring = (M, n, o, hp, rot = 0, j = 1) => { for (let i = 0; i < n; i++) { const a = -(360 / n * i + rot + jit(3 * j)) * RAD; petal(M, { ...o, e: (o.e || 0) + jit(3 * j), twist: (o.twist == null ? -.10 : o.twist) + jit(.04 * j), l: o.l * (1 + jit(.03 * j)) }, p => hp(add(rz(p, a), [0, 0, o.z || 0]))); } };
+  const stam = (M, n, r, h, c, tip, hp, rot = 0, s = .036) => { for (let i = 0; i < n; i++) { const a = (360 / n * i + rot + jit(5)) * RAD, k = 1 + jit(.12), e = [r * k * Math.cos(a), r * k * Math.sin(a), h * (1 + jit(.1))]; tube(M, [hp([.03 * Math.cos(a), .03 * Math.sin(a), .02]), hp([e[0] * .55, e[1] * .55, e[2] * .7]), hp(e)], .013, .010, c, [1, .4, .3, 0], 1); ball(M, hp(e), s, tip, [1, .8, .2, 0], 1, 6, 8); } };
+  const seeds = (M, n, r, z, s, hp, c1, c2, z0) => { for (let i = 0; i < n; i++) { const q = r * .95 * Math.sqrt((i + .5) / n), a = i * 2.39996; ball(M, hp([q * Math.cos(a), q * Math.sin(a), z0 + z * Math.sqrt(Math.max(0, 1 - (q / r) ** 2))]), s, i < n * .4 ? c1 : c2, [1, .6, .1, 0], 1, 5, 7); } };
+
+  /* 달마다 다른 꽃 머리 */
+  const HEAD = {
+    1: M => { const h = headPlace(); ring(M, 5, { l: 1, w: .66, sh: 'wide', e: 2, up: .16, cup: .34, under: -.2, twist: -.16, T: .06, c: grad('#8e1524', '#c92a3c') }, h, 36); ring(M, 5, { l: .9, w: .60, sh: 'wide', e: 24, up: .2, cup: .44, under: -.1, twist: -.2, T: .06, z: .07, c: grad('#9a1a2a', '#dd3a4b') }, h, 0); stam(M, 18, .22, .40, '#f6e3a0', '#f3b125', h, 0, .046); stam(M, 11, .13, .44, '#f6e3a0', '#f7c23a', h, 9, .046); stam(M, 5, .04, .46, '#f6e3a0', '#f9cf52', h, 30, .044); },
+    2: M => { const h = headPlace(); ring(M, 5, { l: .96, w: .62, sh: 'wide', e: 14, up: .16, cup: .36, under: -.15, twist: -.16, T: .058, c: grad('#ee94b0', '#fbe6ec', .05, .55) }, h, 0); stam(M, 15, .36, .32, '#e88fa9', '#f0b02a', h); stam(M, 7, .16, .34, '#e88fa9', '#f6c445', h, 12); ball(M, h([0, 0, .08]), .07, '#cf6488', [1, .6, .2, 0], 1); },
+    3: M => { const one = (x, y, z, s, r, p, q) => { const c = add(HC, [x * HS, y * HS, z]), h = pt => add(c, mul(ry(rx(pt, p * RAD), q * RAD), HS)), b = h([0, 0, -.04]); ring(M, 4, { l: .62 * s, w: .32 * s, e: 18, up: .16, cup: .24, T: .05, fold: .1, c: grad('#e59a08', '#fbd12f', 0, .5) }, h, r); ball(M, h([0, 0, .08]), .06, '#d97f0f', [1, .7, .2, 0], 1); tube(M, [[0, -.06, .28], [b[0] * .55, (b[1] + .02) / 2, .32], b], .032, .022, '#86603f', [1, .4, .1, 0], 1); }; one(-.52, -.30, .06, 1.02, 20, -4, -20); one(.54, -.10, -.04, .97, 55, -8, 20); one(-.02, .52, .02, 1.1, 0, -22, -4); },
+    4: M => { const h = headPlace(); ring(M, 5, { l: 1, w: .57, sh: 'notch', e: 12, up: .14, cup: .28, under: .1, twist: -.10, T: .055, c: grad('#e9688f', '#fbcfdc', .05, .55) }, h, 0); stam(M, 11, .32, .32, '#d9537a', '#f6c63c', h); ball(M, h([0, 0, .07]), .06, '#c93f6a', [1, .6, .2, 0], 1); },
+    5: M => { const h = headPlace(-20, -9), c = (a, b) => grad(a, b, .25, 1), L = (n, rot, o) => { for (let i = 0; i < n; i++) wrap(M, { T: .05, puff: .8, m: [1, .5, .45, 0], ...o, a0: 360 / n * i + rot + jit(5) }, h); };
+      L(5, 90, { ph: 45, r0: .14, r1: .93, h: .12, lip: .07, drop: .14, c: c('#a62148', '#e8597f') }); L(5, 54, { ph: 47, r0: .12, r1: .74, h: .32, lip: .08, drop: .10, z: .02, c: c('#a01e45', '#ec6388') }); L(4, 20, { ph: 58, r0: .10, r1: .52, h: .50, lip: .07, drop: .06, z: .03, c: c('#981a40', '#e95a81') }); L(3, 70, { ph: 76, r0: .08, r1: .32, h: .62, lip: .05, drop: .03, z: .03, c: c('#8e163a', '#e25078') }); L(2, 10, { ph: 112, r0: .05, r1: .165, h: .68, lip: .03, z: .03, c: c('#841335', '#d84570') }); ball(M, [0, 0, .5], [.075, .075, .2], '#c2335e', [.8, .5, .3, 0], 1, 8, 10, h); },
+    6: M => { const h = headPlace(-10, -6), cols = [['#6f8de6', '#a9bff8'], ['#9079e0', '#c3b2f6'], ['#5fa3e4', '#a2cdf6'], ['#8a80e4', '#bdb6f8']], n = 34; ball(M, [0, 0, .02], .56, '#7584cf', [.5, .3, .2, 0], 1, 10, 16, h); for (let i = 0; i < n; i++) { const z = 1 - (i + .5) / n * 1.2, th = i * 2.39996, q = Math.sqrt(Math.max(0, 1 - z * z)), d = [q * Math.cos(th), q * Math.sin(th), z], c = cols[i % 4], pit = Math.acos(cl(z, -1, 1)), hp = pt => h(add(rz(ry(rz(pt, i), pit), th), mul(d, .82))); ring(M, 4, { l: .30, w: .215, sh: 'wide', e: 9, up: .12, cup: .25, T: .034, r0: .01, c: grad(c[0], c[1]), nu: 6, na: 8 }, hp, 0, .6); ball(M, hp([0, 0, .045]), .024, '#fff0b8', [1, .8, .2, 0], 1, 5, 7); } },
+    7: M => { const h = headPlace(), o = { sh: 'point', fold: .22, T: .042, r0: .16, m: [1, .45, .5, .5] }; ring(M, 15, { ...o, l: 1, w: .27, e: 0, up: .1, tip: -.05, c: grad('#c97a08', '#f0a81e') }, h, 12); ring(M, 15, { ...o, l: .9, w: .27, e: 14, up: .14, z: .05, c: grad('#d98a0c', '#fbc42f') }, h, 0); ball(M, [0, 0, .04], [.47, .47, .26], '#4c2c12', [.9, .35, .1, 0], 1, 12, 20, h); seeds(M, 72, .47, .26, .024, h, '#93602c', '#6b421e', .045); },
+    8: M => { const h = headPlace(), a = hex('#a3123f'), b = hex('#e06a98'), c = hex('#f7bfd4'); ring(M, 5, { l: 1, w: .70, sh: 'wide', e: 14, up: .17, cup: .34, under: -.2, T: .058, twist: -.18, c: u => u < .46 ? mix(a, b, ss(.24, .46, u)) : mix(b, c, ss(.46, .85, u)), m: [1, .5, .5, .8] }, h, 0); tube(M, [h([0, 0, .02]), h([.05, .06, .34]), h([.12, .15, .64])], .042, .030, '#f4dd8c', [1, .5, .3, 0], 1); for (let i = 0; i < 26; i++) { const k = .36 + .64 * i / 26, t = i * 2.39996; ball(M, h([.12 * k * k + .078 * Math.cos(t), .15 * k * k + .078 * Math.sin(t), .64 * k + .04]), .027, '#fae283', [1, .8, .2, 0], 1, 5, 7); } },
+    9: M => { const h = headPlace(); ring(M, 8, { l: 1, w: .41, sh: 'teeth', e: 9, up: .12, cup: .16, fold: .06, T: .05, r0: .1, c: grad('#c2407c', '#f288b4', 0, .8), m: [1, .5, .5, .9] }, h, 0); ball(M, [0, 0, .06], [.25, .25, .15], '#d08c10', [.9, .4, .2, 0], 1, 9, 16, h); seeds(M, 34, .25, .15, .03, h, '#fad445', '#eda726', .06); },
+    10: M => { const h = headPlace(-15, -7), o = { T: .045, up: .14, cup: .5, nu: 9, na: 10 }; ring(M, 18, { ...o, l: 1, w: .20, e: 0, tip: .06, c: grad('#b5560b', '#e88424') }, h, 10); ring(M, 16, { ...o, l: .88, w: .20, e: 17, tip: .1, z: .04, c: grad('#c0610f', '#f09530') }, h, 0); ring(M, 13, { ...o, l: .7, w: .19, e: 35, tip: .14, z: .06, c: grad('#ca6b12', '#f6a540') }, h, 14); ring(M, 10, { ...o, l: .52, w: .18, e: 53, tip: .1, z: .08, c: grad('#d07014', '#fab450') }, h, 0); ring(M, 7, { ...o, l: .38, w: .16, e: 70, z: .09, c: grad('#cb6a12', '#fbbe5e') }, h, 9); ball(M, h([0, 0, .2]), .06, '#e0801c', [.8, .4, .2, 0], 1); },
+    11: M => { const h = headPlace(-8, -6), one = (rot, o) => petal(M, { T: .06, up: .14, cup: .28, sh: 'wide', m: [1, .5, .45, .8], ...o }, p => h(add(rz(p, -rot * RAD), [0, 0, o.z || 0]))), face = (d, a, b, k) => { const A = hex(d), B = hex(a), C = hex(b); return (u, v) => u < k ? mix(A, B, ss(k * .72, k, u + Math.abs(v) * .07)) : mix(B, C, ss(k, 1, u)); }; one(-28, { l: .98, w: .66, e: 4, c: grad('#3f2385', '#6c48c0') }); one(28, { l: .98, w: .66, e: 8, z: .04, c: grad('#44288e', '#7752ca') }); one(-100, { l: .9, w: .6, e: 13, z: .08, c: face('#26154a', '#8059d0', '#a98be6', .44) }); one(100, { l: .9, w: .6, e: 13, z: .08, c: face('#26154a', '#8059d0', '#a98be6', .44) }); one(180, { l: .96, w: .8, e: 17, z: .13, c: face('#321c5c', '#efb022', '#fbd24a', .46) }); ball(M, h([0, .0, .22]), .06, '#f6ec8e', [1, .8, .2, 0], 1); },
+    12: M => { const h = headPlace(), o = { sh: 'point', T: .045, up: .12, tip: -.1, fold: .34, m: [1, .55, .5, 1] }; ring(M, 4, { ...o, l: 1.08, w: .42, e: -4, z: -.08, c: grad('#35603a', '#64925f') }, h, 45); ring(M, 6, { ...o, l: 1.02, w: .44, e: 3, c: grad('#7d0f1a', '#b8222b') }, h, 30); ring(M, 6, { ...o, l: .9, w: .42, e: 17, z: .06, c: grad('#93141f', '#d92f36') }, h, 0); ring(M, 5, { ...o, l: .56, w: .3, e: 36, z: .1, c: grad('#a31a25', '#e84146') }, h, 22); for (const [x, y, z] of [[0, 0, .23], [.13, .03, .2], [-.11, .07, .2], [-.06, -.12, .2], [.08, -.11, .19], [.05, .14, .19]]) { ball(M, h([x, y, z]), .066, '#9fb950', [1, .8, .2, 0], 1, 7, 10); ball(M, h([x, y, z + .08]), .04, '#f5c832', [1, .95, .1, 0], 1, 6, 8); } }
+  };
+  const BUD = { 1: '#d23a49', 2: '#f3b3c6', 3: '#f0b81a', 4: '#f09ab6', 5: '#de4b73', 6: '#8c9cf0', 7: '#eda51c', 8: '#ea8bb2', 9: '#e8699f', 10: '#ea8b26', 11: '#6c46bb', 12: '#cf2f35' }, WOOD = { 2: 1, 3: 1, 4: 1 };
+  /* 원판: 살짝 볼록한 면 + 도톰한 테두리 + 옆면 */
+  const badge = M => { const na = hi ? 72 : 44, b0 = M.p.length / 3, P = []; for (let i = 0; i <= 8; i++) { const r = .895 * i / 8; P.push([r, .05 * (1 - (r / .895) ** 2) - .02, .11 * r, 1, 2]); } for (let i = 0; i <= 12; i++) { const a = (172 - 172 * i / 12) * RAD; P.push([.945 + .055 * Math.cos(a), .055 * Math.sin(a) - .01, Math.cos(a), Math.sin(a), 3]); } P.push([1, -.15, 1, 0, 3], [.985, -.185, .7, -.7, 3], [.9, -.2, 0, -1, 3]);
+    P.forEach(([r, z, nr, nz, k]) => { for (let j = 0; j <= na; j++) { const a = j / na * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); vert(M, [r * c, r * s, z], nor([nr * c, nr * s, nz]), [1, 1, 1], [1, 1, 0, 0], r, 0, k); } }); weave(M, b0, P.length - 1, na); };
+  /* 단계: 0 씨앗, 1 새싹, 2 잎, 3 꽃봉오리, 4 활짝 */
+  const build = (mo, st) => { seed = 7 + mo * 131; const M = { p: [], n: [], c: [], m: [], u: [], i: [] }, wood = WOOD[mo] && st >= 3, stem = wood ? '#86603f' : '#5f8a58', sm = [.95, .4, .1, 0]; badge(M);
+    const leaf = (rot, l, w, e, at, a, b, yaw) => petal(M, { l, w, T: .036, e, up: .12, tip: -.06, cup: 0, fold: .20, r0: 0, c: grad(a, b), m: [1, .5, .35, 1] }, p => add(at, rz(ry(p, yaw * RAD), rot * RAD)), 0);
+    { const C = hex('#86ab7c'), b0 = M.p.length / 3, nu = 12, na = 26; for (let i = 0; i <= nu; i++) for (let j = 0; j <= na; j++) { const t = i / nu * Math.PI, a = j / na * Math.PI * 2, d = [Math.sin(t) * Math.cos(a), Math.cos(t), Math.sin(t) * Math.sin(a)], q = [st ? .30 : .36, d[1] > 0 ? .17 : .045, .20]; vert(M, [d[0] * q[0], -.82 + d[1] * q[1], .14 + d[2] * q[2]], nor([d[0] / q[0], d[1] / q[1], d[2] / q[2]]), C, [1, .25, 0, 0], 0, 0, 0); } weave(M, b0, nu, na); }
+    if (st <= 0) { ball(M, [-.03, -.50, .25], [.31, .22, .24], '#b0733b', [1, .7, .05, 0], 0, 14, 22); tube(M, [[.02, -.32, .27], [.05, -.12, .30], [.17, .03, .33], [.33, .06, .35]], .050, .030, '#7ba873', sm, 0); leaf(-70, .34, .17, 24, [.27, .055, .34], '#6d9a64', '#b5d6aa', -10); leaf(28, .30, .15, 30, [.12, .0, .32], '#5f8d57', '#a3cb98', 12); }
+    else if (st === 1) { tube(M, [[.01, -.76, .15], [-.02, -.50, .20], [.01, -.20, .27]], .060, .044, stem, sm, 0); leaf(56, .70, .30, 14, [0, -.24, .27], '#6d9a64', '#bcdcb0', 8); leaf(-54, .64, .28, 17, [.01, -.24, .28], '#588651', '#9bc790', -8); }
+    else if (st === 2) { tube(M, [[.02, -.76, .15], [-.02, -.45, .20], [.02, -.1, .28], [0, .18, .34]], .058, .040, stem, sm, 0); leaf(66, .64, .30, 8, [-.01, -.44, .20], '#5c8655', '#a3c698', 8); leaf(-62, .66, .30, 11, [.01, -.32, .23], '#4a7548', '#83ad7a', -8); leaf(42, .56, .25, 14, [0, .14, .33], '#6d9a64', '#bcdcb0', 8); leaf(-40, .52, .24, 17, [.01, .14, .34], '#588651', '#9bc790', -8); }
+    else { tube(M, [[.02, -.76, .15], [-.02, -.5, .19], [.02, -.15, .27], st >= 4 ? [0, HC[1] - .02, HC[2] - .06] : [0, BC[1], BC[2]]], .056, .042, stem, sm, 0); leaf(66, .60, .29, 6, [-.01, -.50, .19], '#5c8655', '#a3c698', 8); leaf(-60, .64, .30, 9, [.01, -.42, .20], '#4a7548', '#83ad7a', -8);
+      if (st >= 4) HEAD[mo](M); else { const h = headPlace(-60, -6, .92, BC), B = hex(BUD[mo]); ball(M, [0, 0, .30], [.17, .17, .28], mul(B, .8), [.9, .5, .3, 0], 1, 9, 12, h); ring(M, 5, { l: .68, w: .36, e: 73, up: -.22, cup: .55, T: .05, r0: .05, c: grad(mul(B, .45), B, 0, .7) }, h, 0); ring(M, 5, { l: .34, w: .16, sh: 'point', e: 50, up: -.12, T: .035, r0: .05, c: grad('#4a7548', '#83ad7a'), m: [1, .4, .3, .6] }, h, 36); } }
+    return M; };
+
+  const VS = `#version 300 es
+layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec3 aC;layout(location=3) in vec4 aM;layout(location=4) in vec3 aU;
+uniform vec3 uE,uL,uX,uY,uC;uniform vec2 uAB;uniform mat3 uH;uniform float uS,uW;out vec3 vP,vN,vC,vS,vU;out vec4 vM;
+void main(){vec3 p=aP,n=aN;if(aU.z>.5&&aU.z<1.5){p=uC+uH*(p-uC);n=uH*n;}if(aU.z<1.5){float k=clamp((aP.y+.8)/1.05,0.,1.25);p.x+=uW*k*k;}
+vP=p;vN=n;vC=aC;vM=aM;vU=aU;vS=vec3(dot(p,uX),dot(p,uY),dot(p,uL))/vec3(1.8,1.8,-2.4)*.5+.5;
+if(uS>.5){gl_Position=vec4(vS*2.-1.,1.);return;}float w=uE.z-p.z;gl_Position=vec4((p.xy*uE.z-uE.xy*p.z)/${R},uAB.x*w+uAB.y,w);}`;
+  const FS = `#version 300 es
+precision highp float;precision highp sampler2DShadow;in vec3 vP,vN,vC,vS,vU;in vec4 vM;uniform vec3 uE,uL;uniform vec2 uT;uniform sampler2DShadow uD;uniform float uPl,uS,uR,uTm,uF,uK;out vec4 o;
+const vec3 PA[5]=vec3[5](vec3(1.,.57,.73),vec3(1.,.80,.38),vec3(.53,.88,.66),vec3(.47,.67,1.),vec3(.66,.52,1.));
+vec3 pal(float h){h=fract(h)*5.;int i=int(h);return mix(PA[i%5],PA[(i+1)%5],smoothstep(0.,1.,fract(h)));}
+float shd(float b,float rad){float a=0.,t=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832;for(int i=0;i<16;i++){float r=sqrt((float(i)+.5)/16.)*rad,q=float(i)*2.39996+t;a+=texture(uD,vec3((vS.xy+r*vec2(cos(q),sin(q)))*uK,vS.z-b/uK));}return a/16.;}
+float ggx(float nh,float r){float a=r*r;a*=a;float d=nh*nh*(a-1.)+1.;return a/(3.1416*d*d);}
+vec3 fin(vec3 c){float m=max(c.r,max(c.g,c.b));c=m>.88?c*(.88+.12*(1.-exp(-(m-.88)*3.2)))/m+vec3(max(m-1.1,0.)*.12):c;return pow(clamp(c,0.,1.),vec3(1./2.2));}
+void main(){if(uS>.5){o=vec4(1.);return;}
+if(uPl>.5){float r=length(vP.xy),a=(1.-shd(.002,.034))*.26*smoothstep(1.40,1.12,r);o=vec4(vec3(.30,.20,.14)*a,a);return;}
+vec3 N=normalize(vN),V=normalize(uE-vP),L=uL,H=normalize(L+V);float nv=max(dot(N,V),0.),nl=dot(N,L),nh=max(dot(N,H),0.),F=.04+.96*pow(1.-max(dot(H,V),0.),5.);vec3 key=vec3(1.,.97,.92)*1.12;
+if(vU.z>1.5&&vU.z<2.5){float r=length(vP.xy),th=atan(vP.y,vP.x),s=shd(.009,.020),p0=2.25+uT.x*1.5+uT.y*.9;vec3 c;
+if(uF>.5){c=mix(pal(th/6.2832*2.+(uT.x-uT.y)*.42+r*.30+dot(H.xy,vec2(.5,.4))),vec3(1.),.26)*1.10;c+=vec3(1.)*(pow(abs(cos(th-p0)),26.)*.62+pow(abs(cos(th-p0-1.15)),60.)*.34)*smoothstep(.02,.35,r)*(.35+.65*s);}
+else{c=mix(vec3(.94,.77,.82),vec3(.99,.90,.92),smoothstep(-1.1,1.1,vP.y-vP.x*.5))+vec3(.08)*pow(abs(cos(th-p0)),7.)*smoothstep(.02,.4,r);}
+c*=mix(vec3(.60,.47,.64),vec3(1.),s)*(1.-.20*smoothstep(.82,.90,r));o=vec4(fin(c),1.);return;}
+if(vU.z>2.5){float s=shd(.004,.010);vec3 c;if(uR>.5){float th=atan(vP.y,vP.x),sp=uR>1.5?uTm*.9:0.;vec3 Rf=reflect(-V,N),g=uR>2.5?mix(pal(th/6.2832*2.-sp*.25),vec3(1.),.10):vec3(1.,.66,.17);float e=.30+.70*smoothstep(-.75,.95,Rf.y*.8-Rf.x*.5+Rf.z*.25),k=pow(abs(cos(th*.5-1.2-uT.x*.9-sp)),18.);c=g*(e*1.05+.10)*mix(.55,1.,s)+(vec3(1.,.95,.8)*.55+g*.45)*(k*.55*max(N.z,.25)+(ggx(nh,.22)*F*max(nl,0.)*2.4+pow(1.-nv,4.)*.25)*s);}
+else{c=vec3(.97,.955,.93)*(max((nl+.3)/1.3,0.)*mix(.45,1.,s)*.86+.38+.10*N.z);c+=ggx(nh,.30)*F*max(nl,0.)*s*1.6+pow(1.-nv,3.)*.05;}o=vec4(fin(c),1.);return;}
+vec3 A=vC;if(vM.w>0.){float y=vU.x,x=abs(vU.y),md=smoothstep(.10,.0,x),sd=smoothstep(.62,1.,abs(fract((y-x*.32)*6.5)*2.-1.))*smoothstep(.02,.2,x)*smoothstep(1.,.65,x);A*=1.-vM.w*(.28*md+.12*sd)*smoothstep(1.,.75,y);}
+float s=shd(.0035+.006*(1.-clamp(nl,0.,1.)),.0055),df=max((nl+.20)/1.20,0.);vec3 sky=vec3(.86,.90,1.),grd=vec3(.92,.74,.74);
+vec3 c=A*(key*df*mix(.16,1.,s)+mix(grd,sky,N.y*.5+.5)*.30+vec3(.10)*max(N.z,0.))*vM.x;c+=pow(A,vec3(.8))*key*max(-nl,0.)*.32*vM.z*(.4+.6*s);
+c+=key*(ggx(nh,.40)*.9+ggx(nh,.17)*.55)*F*max(nl,0.)*s*vM.y*1.25;vec3 Rf=reflect(-V,N);float box=smoothstep(0.,.18,.44-abs(Rf.x+.36))*smoothstep(0.,.16,.28-abs(Rf.y-.62))*step(0.,Rf.z+.2);c+=vec3(1.)*box*.15*vM.y*mix(.3,1.,s);
+c+=mix(A,vec3(1.),.4)*pow(1.-nv,3.)*.26*(.5+.5*N.y);o=vec4(fin(c),1.);}`;
+  const up = M => { const va = gl.createVertexArray(); gl.bindVertexArray(va); [[M.p, 3], [M.n, 3], [M.c, 3], [M.m, 4], [M.u, 3]].forEach(([d, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(M.i), gl.STATIC_DRAW); gl.bindVertexArray(null); return { va, n: M.i.length }; };
+  /* 준비: 셰이더 준비가 화면을 멈추지 않게 끝났는지만 가끔 물어본다. 그래픽 칩 없이 흉내만 내는 기기에서는 켜지 않는다 */
+  const start = (done, lost) => { try {
+    cache = {}; cv = document.createElement('canvas'); cv.width = cv.height = 64; gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true }); if (!gl) return done(false);
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (gl) { gl = null; cache = {}; lost && lost(); } });
+    const ext = gl.getExtension('KHR_parallel_shader_compile'), P = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(P, x); } gl.linkProgram(P);
+    const fin = () => { try { if (!gl || !gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error('셰이더 ' + (gl && gl.getProgramInfoLog(P))); gl.useProgram(P);
+      U = {}; for (const k of ['uE', 'uL', 'uX', 'uY', 'uC', 'uAB', 'uW', 'uH', 'uT', 'uS', 'uD', 'uPl', 'uR', 'uTm', 'uF', 'uK']) U[k] = gl.getUniformLocation(P, k);
+      ST = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, ST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SM, SM, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+      FB = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, FB); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, ST, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('그림자'); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const z = -.2, q = 1.6; plane = up({ p: [-q, -q, z, q, -q, z, q, q, z, -q, q, z], n: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], c: Array(12).fill(0), m: Array(16).fill(0), u: Array(12).fill(4), i: [0, 1, 2, 0, 2, 3] }); done(true); } catch (e) { F3D.err = String(e.message || e); gl = null; done(false); } };
+    const wait = n => { if (!gl) return; if (!ext || n > 100 || gl.getProgramParameter(P, ext.COMPLETION_STATUS_KHR)) fin(); else setTimeout(() => wait(n + 1), 40); }; setTimeout(() => wait(0), 40); } catch (e) { F3D.err = String(e.message || e); gl = null; done(false); } };
+  const key = (mo, st, W) => (st >= 3 ? mo : 0) + ':' + st + (W > 260 ? 'h' : ''), has = (mo, st, W) => !!cache[key(mo, st, W)];
+  const draw = (out, mo, st, { fx = 0, fy = 0, t = 0, amp = 1, rim = 0 } = {}) => { const W = out.width; if (!gl || !W || gl.isContextLost()) return false; if (cv.width < W) cv.width = cv.height = W; hi = W > 260; const k = key(mo, st, W), B = cache[k] || (cache[k] = up(build(mo, st))), hd = st >= 4 ? HC : BC, sk = hi ? 1 : .5;
+    const g = .40, E = [D * g * fx, .22 - D * g * fy, D], L = nor([-.52 + g * fx * .9, .80 - g * fy * .9, .86]), X = nor(cross([0, 1, 0], L)), Y = cross(L, X), wn = D - 1.5, wf = D + 1.2, be = 2 * wf * wn / (wn - wf), al = 1 - be / wf, w = Math.PI / 1.3, q = amp * Math.sin(t * w), q2 = amp * Math.sin(t * w + 1.09), q3 = amp * Math.cos(t * w * .5), Hm = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(e => rz(ry(rx(e, .07 * q3), .20 * q), .07 * q2)).flat();
+    gl.uniform3fv(U.uE, E); gl.uniform3fv(U.uL, L); gl.uniform3fv(U.uX, X); gl.uniform3fv(U.uY, Y); gl.uniform3fv(U.uC, hd); gl.uniform2f(U.uAB, al, be); gl.uniform1f(U.uW, (st >= 3 ? -.04 : -.085) * q); gl.uniformMatrix3fv(U.uH, false, Hm); gl.uniform2f(U.uT, fx, fy); gl.uniform1f(U.uR, rim); gl.uniform1f(U.uTm, t); gl.uniform1f(U.uF, st >= 4 ? 1 : 0); gl.uniform1f(U.uK, sk); gl.uniform1i(U.uD, 0); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, FB); gl.viewport(0, 0, SM * sk, SM * sk); gl.clear(gl.DEPTH_BUFFER_BIT); gl.uniform1f(U.uS, 1); gl.uniform1f(U.uPl, 0); gl.bindVertexArray(B.va); gl.drawElements(gl.TRIANGLES, B.n, gl.UNSIGNED_INT, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, ST); gl.viewport(0, 0, W, W); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform1f(U.uS, 0); gl.drawElements(gl.TRIANGLES, B.n, gl.UNSIGNED_INT, 0); gl.uniform1f(U.uPl, 1); gl.bindVertexArray(plane.va); gl.drawElements(gl.TRIANGLES, plane.n, gl.UNSIGNED_INT, 0);
+    const c = out.getContext('2d'); c.clearRect(0, 0, W, W); c.drawImage(cv, 0, cv.height - W, W, W, 0, 0, W, W); return true; };
+  return { start, draw, has, err: null };
+})();
+/* 입체 꽃을 화면에 붙이고 움직인다. 보일 때만 그리고, 몇 초 살랑이다 쉬고, 폰을 기울이면 다시 움직인다.
+   F3.put(자리, 크기, 달, 단계, 연속 달 수): 그림(svg)을 넣은 뒤에 부른다. 준비가 안 됐거나 못 그리는 폰이면 그림이 그대로 남는다 */
+const F3 = (() => {
+  const KEY = 'f3-gl', ver = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '0', L = new Map(); // KEY는 이 폰에만 남긴다(chd-로 시작하면 백업에 들어감)
+  let st = 0, raf = 0, last = 0, until = 0, amp = 0, T = 0, x = -.3, y = -.15, tx = x, ty = y, bx = null, by = null, sen = false, slow = false, nf = 0, sum = 0, tries = 0, bud = 0, held = false, born = 0; // st: 0 아직, 1 준비 중, 2 됨, -1 안 씀
+  const mem = v => { try { if (v == null) return localStorage.getItem(KEY) || ''; localStorage.setItem(KEY, v) } catch (e) { return '' } };
+  const cl = v => Math.max(-1, Math.min(1, v)), quiet = () => slow || noMotion(), seen = e => e.vis && e.el.isConnected && (!document.body.classList.contains('act') || !!e.el.closest('#act'));
+  const some = f => { for (const e of L.values()) if (f(e)) return true; return false };
+  const plain = e => { e.up = false; e.c.remove(); e.el.classList.remove('f3', 'f3in') };
+  const off = () => { st = -1; for (const e of L.values()) plain(e); L.clear(); if (io) io.disconnect(); sync() };
+  const paint = e => { const q = quiet(); if (!F3D.draw(e.c, e.mo, e.s, { fx: q ? -.3 : x, fy: q ? -.15 : y, t: q ? 0 : T + e.k, amp: q ? 0 : amp, rim: e.rim })) return false; if (!e.up || e.c.parentNode !== e.el) { const first = !e.up && !q && performance.now() - born < 1500; e.up = true; e.el.append(e.c); e.el.classList.add('f3'); if (first) { e.el.classList.add('f3in'); setTimeout(() => e.el.classList.remove('f3in'), 380) } } return true };
+  const wake = (ms = 5000) => { until = Math.max(until, performance.now() + ms); if (st === 2 && !raf && !held && !document.hidden) raf = requestAnimationFrame(tick) };
+  function tick(now) { raf = 0; bud = 0; if (st !== 2 || held) return; const gap = now - last, mv = Math.abs(tx - x) + Math.abs(ty - y) > .01; if (gap < (mv && some(e => e.px > 50 && seen(e)) ? 14 : 30)) { raf = requestAnimationFrame(tick); return } last = now;
+    const dt = Math.min(.1, gap / 1000), go = now < until, q = quiet(); T += dt; amp += ((go ? 1 : 0) - amp) * Math.min(1, dt * 3); x += (tx - x) * Math.min(1, dt * 9); y += (ty - y) * Math.min(1, dt * 9);
+    let left = 0; for (const [el, e] of L) { if (!el.isConnected) { if (now - e.at > 3000) { io.unobserve(el); L.delete(el) } continue } if (!seen(e) || (q && e.up && e.sig === e.done)) continue; if (!F3D.has(e.mo, e.s, e.c.width) && bud++) { left++; continue } if (!paint(e)) return; e.done = e.sig } // 새 꽃은 한 번에 하나씩만 만들어 화면이 멈칫하지 않게
+    if (!q && gap < 250) { sum += gap; if (++nf >= 40) { if (sum / nf > 75) { slow = true; sync() } nf = sum = 0 } } // 느린 폰에서는 움직이지 않고 입체 그림만
+    if (left || (!q && (go || mv || amp > .02))) raf = requestAnimationFrame(tick) }
+  /* 기울기: 각도 대신 중력 방향으로 계산해 폰을 세워 들어도 튀지 않고, 들고 있는 자세를 천천히 기준으로 삼는다 */
+  const tilt = e => { if (e.beta == null || e.gamma == null) return; const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180, gx = Math.cos(b) * Math.sin(g), gy = Math.sin(b); if (bx === null) { bx = gx; by = gy } bx += (gx - bx) * .006; by += (gy - by) * .006; tx = cl(-(gx - bx) / .3); ty = cl(-(gy - by) / .3); if (Math.abs(tx - x) + Math.abs(ty - y) > .04 && some(seen)) wake(2200) };
+  const sync = () => { const w = st === 2 && !document.hidden && !quiet() && some(e => e.vis && e.el.isConnected); if (w === sen) return; sen = w; if (w) { bx = by = null; addEventListener('deviceorientation', tilt) } else removeEventListener('deviceorientation', tilt) };
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const q of es) { const e = L.get(q.target); if (e) e.vis = q.isIntersecting } sync(); wake() }) : null; if (!io) st = -1;
+  /* 켜기: 첫 화면이 뜬 뒤에 준비한다. 준비하다가 앱이 꺼진 적이 두 번이면 그 폰(그 크롬 버전)에서는 쓰지 않는다 */
+  const boot = () => { if (st !== 0) return; if (document.hidden) { document.addEventListener('visibilitychange', () => setTimeout(boot, 600), { once: true }); return } const v = mem(); if (v === 'off' + ver) { off(); return } const n = /^\d$/.test(v) ? +v : 0; if (n >= 2) { mem('off' + ver); off(); return }
+    st = 1; mem(String(n + 1)); F3D.start(ok => { if (!ok) { mem('0'); off(); return } st = 2; born = performance.now(); sync(); wake(); setTimeout(() => mem('0'), 2500) }, () => { if (st < 1) return; st = 0; if (++tries < 4) setTimeout(boot, 800); else off() }) };
+  document.addEventListener('visibilitychange', () => { if (st < 1) return; if (document.hidden) mem('0'); sync(); wake() });
+  return {
+    put(el, size, mo, s, sk) { if (st < 0 || !el) return; let e = L.get(el); if (!e) { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); c.width = c.height = Math.round(size * 1.42 * Math.min(3, Math.max(2, devicePixelRatio || 1))); e = { el, c, px: size, k: (L.size % 7) * .41, at: performance.now() }; L.set(el, e); io.observe(el) }
+      e.mo = mo; e.s = s; e.rim = sk >= 6 ? 3 : sk >= 3 ? 2 : sk >= 2 ? 1 : 0; e.sig = mo + ':' + s + ':' + e.rim; if (st === 2 && (F3D.has(mo, s, e.c.width) || !bud++)) { if (paint(e)) e.done = e.sig } else if (e.up && e.sig !== e.done) plain(e);
+      if (st === 0 && !tries) { tries = 1; setTimeout(boot, 900) } wake() },
+    /* 시험·촬영용: 이 자세로 멈춰 그린다 */
+    hold(fx, fy, t, a = 1) { held = true; x = tx = fx; y = ty = fy; T = t; amp = a; let n = 0; for (const e of L.values()) if (e.el.isConnected && e.el.offsetWidth && paint(e)) n++; return n }, free() { held = false; wake() },
+    state: () => ({ st, n: L.size, up: [...L.values()].filter(e => e.up).length, vis: [...L.values()].filter(e => e.vis).length, sen, slow, amp: +amp.toFixed(2), run: !!raf, x: +x.toFixed(2), y: +y.toFixed(2) })
+  };
+})();
+/* [입체 꽃 코드 끝] */
 const BLOOM_N=4;
 const ymKey=(y,mo)=>y+'-'+String(mo).padStart(2,'0');
 function postedByMonth(){const m={};getRecords().forEach(r=>{if(!r.posted||String(r.id).startsWith('_'))return;const t=r.postedAt||r.updated;if(!t)return;const d=new Date(t);const k=ymKey(d.getFullYear(),d.getMonth()+1);m[k]=(m[k]||0)+1});return m}
@@ -3592,7 +3771,7 @@ function bloomStreak(pm){const now=new Date();let y=now.getFullYear(),mo=now.get
 function growNow(){const pm=postedByMonth(),now=new Date(),mo=now.getMonth()+1,n=pm[ymKey(now.getFullYear(),mo)]||0;return {pm,mo,y:now.getFullYear(),n,st:growStage(n),sk:bloomStreak(pm)}}
 function updAvatar(){try{const g=growNow(),a=$('#tabMe');if(!a)return;const sig=g.mo+':'+g.st;
   if(a.dataset.g!==sig){a.innerHTML=flowerSvg(g.mo,g.st);a.dataset.g=sig}
-  a.classList.add('grow');a.dataset.sk=g.sk>=6?'3':g.sk>=3?'2':g.sk>=2?'1':'';
+  a.classList.add('grow');a.dataset.sk=g.sk>=6?'3':g.sk>=3?'2':g.sk>=2?'1':'';F3.put(a,44,g.mo,g.st,g.sk);
   a.setAttribute('aria-label','내 정원 · 이번 달 '+g.n+'편 발행');
   const key=ymKey(g.y,g.mo),prev=(localStorage.getItem('chd-grow')||'').split(':');
   if(prev[0]===key&&+prev[1]<g.st&&!noMotion()){a.classList.remove('pop');void a.offsetWidth;a.classList.add('pop');setTimeout(()=>a.classList.remove('pop'),900)}
@@ -3616,7 +3795,7 @@ function flowerSheet(year){const g=growNow(),y=year||g.y;openAct(b=>{
   if(minY<g.y){const nav=el('div','fl-nav');const p=el('button','','‹'),n=el('button','','›');p.type=n.type='button';p.disabled=y<=minY;n.disabled=y>=g.y;p.onclick=()=>flowerSheet(y-1);n.onclick=()=>flowerSheet(y+1);p.setAttribute('aria-label','이전 해');n.setAttribute('aria-label','다음 해');nav.append(p,el('b','',y+'년'),n);b.append(nav)}
   const grid=el('div','fl-grid');let got=0;
   for(let mo=1;mo<=12;mo++){const n=g.pm[ymKey(y,mo)]||0,st=growStage(n),cur=y===g.y&&mo===g.mo,future=y>g.y||(y===g.y&&mo>g.mo),on=st>=4;if(on)got++;
-    const c=el('div','fl-c'+(on?' on':'')+(cur?' cur':'')+(future?' fut':''));const av=el('div','fl-av');av.innerHTML=flowerSvg(mo,future?0:st);
+    const c=el('div','fl-c'+(on?' on':'')+(cur?' cur':'')+(future?' fut':''));const av=el('div','fl-av');av.innerHTML=flowerSvg(mo,future?0:st);if(on||cur)F3.put(av,58,mo,Math.min(4,st),0);
     c.append(av,el('b','',mo+'월'),el('span','',on?FLOWER_NAME[mo]:future?FLOWER_NAME[mo]:n?n+'편':cur?'0편':'-'));grid.append(c)}
   b.append(el('div','e-tip',y+'년에 '+got+'송이'+(y===g.y&&g.sk>=2?' · '+g.sk+'달 연속':'')+(y===g.y&&g.n<BLOOM_N?' · 이번 달 '+g.n+'/'+BLOOM_N+'편':'')),grid);
 })}
@@ -3795,7 +3974,7 @@ function renderMe(){
   /* 내 정원: 이번 달 새싹 + 올해 꽃 한 줄 */
   const gw=growNow(),gsN=getGroups();
   const hero=el('button','gd-hero');hero.type='button';
-  const hav=el('div','gd-av');hav.innerHTML=flowerSvg(gw.mo,gw.st);if(gw.sk>=2)hav.dataset.sk=gw.sk>=6?'3':gw.sk>=3?'2':'1';
+  const hav=el('div','gd-av');hav.innerHTML=flowerSvg(gw.mo,gw.st);if(gw.sk>=2)hav.dataset.sk=gw.sk>=6?'3':gw.sk>=3?'2':'1';F3.put(hav,92,gw.mo,gw.st,gw.sk);
   const ht=el('div','gd-t');ht.append(el('small','','내 정원'),el('b','',gw.mo+'월 '+FLOWER_NAME[gw.mo]));
   const hd=el('div','gd-d');for(let i=0;i<BLOOM_N;i++)hd.append(el('i',i<gw.n?'on':''));hd.append(el('span','',Math.min(gw.n,BLOOM_N)+' / '+BLOOM_N+'편'));
   const hm=el('div','gd-m',gw.n>=BLOOM_N?'활짝 피었어요':(BLOOM_N-gw.n)+'편 더 발행하면 꽃이 펴요');if(gw.sk>=2)hm.append(el('span','gd-chip',gw.sk+'달 연속'));
