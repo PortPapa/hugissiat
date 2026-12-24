@@ -279,6 +279,11 @@ body[data-tab=memo] #viewMemo,body[data-tab=plans] #viewPlans,body[data-tab=todo
 .kn-note{margin:2px 0 12px;font-weight:700;color:var(--acc-ink)}
 #actBody .set-box[hidden]{display:none}.sec-h.pk-end{margin:14px 2px 8px}
 .set-c{display:flex;color:#b9b3a8}.set-c svg{width:18px;height:18px}
+/* 설정 묶음: 접어 두고 누르면 그 자리에서 펼친다. scroll-margin은 위 단추 줄과 아래 단추 줄에 가리지 않을 만큼 */
+.set-f{border-top:1px solid var(--line);scroll-margin:78px 0 106px}.set-f:first-child{border-top:0}
+.set-a{border-top:0}.set-a .set-c{transition:transform .2s}
+.set-in{display:none;background:#FBFAF5}
+.set-f.open .set-in{display:block}.set-f.open .set-a .set-c{transform:rotate(180deg)}.set-f.open .set-a .set-l{font-weight:700}.set-f.open .set-a .set-v{visibility:hidden}
 .set-dots{display:flex;align-items:center;gap:4px}.set-dots i,.pdot{display:inline-block;width:10px;height:10px;border-radius:50%}
 .set-dots span{font-size:12px;margin-left:2px}
 .chips.groups{align-items:flex-start}
@@ -561,7 +566,7 @@ body.sheet #sheetBg{opacity:1;pointer-events:auto}body.sheet #sheet{transform:no
 #toast.act{pointer-events:auto;display:flex;align-items:center;gap:12px}
 #toast .undo{border:0;background:none;color:var(--blush);font:inherit;font-weight:800;padding:2px 0}
 .danger-link{text-align:center;margin-top:14px}.danger-link button{border:0;background:none;color:var(--red);font:inherit;font-size:14px;padding:8px}
-.e-btn.danger{color:var(--red);border-color:#E9C4C0}
+.e-btn.danger{color:var(--red);border-color:#E9C4C0}.e-btn.dim{opacity:.4}
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:74} /* 아래 시트(#act 73)보다 위: 창이 떠 있어도 안내가 보이게 */
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 /* ---------- 쉬운 모드 ---------- */
@@ -595,7 +600,7 @@ body.flow>#easy,body.flow>.wrap{flex:1 0 auto;width:100%}
 .kn-links{margin:16px 0 2px}
 .mic{align-self:flex-start;margin-top:8px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-size:14px}
 .mic.rec{border-color:var(--no);color:var(--no);background:var(--no-soft)}
-.e-tip{font-size:13px;color:var(--sub);margin-top:6px}
+.e-tip{font-size:13px;color:var(--sub);margin-top:6px;word-break:keep-all;overflow-wrap:anywhere}#act .da-in{margin-top:14px}
 .cfm{position:fixed;inset:0;z-index:300;background:rgba(22,24,20,.45);display:flex;align-items:center;justify-content:center;padding:24px;animation:cfmin .15s ease-out}.cfm.out{opacity:0;transition:opacity .15s}@keyframes cfmin{from{opacity:0}to{opacity:1}}
 .cfm-box{width:100%;max-width:340px;background:var(--card,#fff);border-radius:20px;padding:22px 18px 16px;box-shadow:0 16px 40px rgba(0,0,0,.25)}.cfm-box p{margin:0 0 6px;font-size:16px;line-height:1.5;color:var(--ink);font-weight:700;word-break:keep-all}.cfm-sub{font-size:14px;line-height:1.55;color:var(--sub);word-break:keep-all}
 .cfm-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}.cfm-row.one{grid-template-columns:1fr}.cfm-row .e-btn{text-align:center;font-weight:700;padding:13px 10px;font-size:15px;margin:0}.cfm-row .e-btn.danger{background:var(--red);color:#fff;border-color:var(--red)}
@@ -3276,7 +3281,7 @@ function sample(){
 let TAB='home';
 const ICO={more:"<svg class=\"\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"m12.475 16.564l.418.216c.985.72.742 2.274-.418 2.656l-.475.077l-.475-.077l-.418-.216c-.985-.72-.742-2.274.418-2.656l.475-.077Zm0-6l.418.216c.985.72.742 2.274-.418 2.656l-.475.077l-.475-.077l-.418-.216c-.985-.72-.742-2.274.418-2.656l.475-.077Zm0-6l.418.216c.985.72.742 2.274-.418 2.656L12 7.513l-.475-.077l-.418-.216c-.985-.72-.742-2.274.418-2.656L12 4.487Z\"/></svg>"};
 const TABS=['home','plans','records','memo','me']; // 첫 탭(home)이 할 일 화면
-function setTab(t){document.querySelectorAll('.conf').forEach(x=>x.remove());if(!TABS.includes(t))t='home';TAB=t;document.body.dataset.tab=t;closeAct();ANIM=true;try{renderView()}finally{ANIM=false}viewIn();updChrome();window.scrollTo(0,0)}
+function setTab(t){document.querySelectorAll('.conf').forEach(x=>x.remove());if(!TABS.includes(t))t='home';TAB=t;document.body.dataset.tab=t;if(t==='me')SET_OPEN=canDrive()&&!driveLinked()?'저장·공유':'';closeAct();ANIM=true;try{renderView()}finally{ANIM=false}viewIn();updChrome();window.scrollTo(0,0)}
 /* 가게 없이 남긴 메모 개수는 메모 탭에 숫자 뱃지로만 보여 준다 (홈에 카드로 늘 떠 있지 않게) */
 function updMemoN(){try{const b=document.getElementById('memoN');if(!b)return;const n=getQM('_inbox').length;b.hidden=!n;b.textContent=n>99?'99+':String(n);const t=b.closest('button');if(t)t.setAttribute('aria-label',n?'메모 · 가게 없이 남긴 메모 '+n+'개':'메모')}catch(e){}}
 function renderView(){updTodoDot();updAvatar();updMemoN();setTimeout(dockCoach,1500);setTimeout(syncDue,300);setTimeout(tryNewVer,800);if(TAB==='plans')renderPlans();else if(TAB==='records')renderRecords();else if(TAB==='memo')renderMemo();else if(TAB==='me')renderMe();else renderHome()}
@@ -3404,7 +3409,7 @@ function getKws(){return allRecs().filter(r=>isKwP(r.place))}
 function kwSame(name,blog,skip){const n=norm(name).toLowerCase(),many=getBlogs().length>1;return getKws().find(r=>String(r.id)!==String(skip||'')&&norm(r.name).toLowerCase()===n&&(!many||!r.blog||!blog||r.blog===blog))}
 function kwCreate(name,blog){const now=Date.now(),id='k'+now.toString(36),p={id,name,kw:true,created:now};
   const st={mode:'kw',step:0,cat:'product',items:[newItem()],photos:[],h:{},hnote:{},f:{biz:name,blog:blog||''},kwq:{},created:now,updated:now};
-  try{localStorage.setItem('chd-place-'+id,JSON.stringify(p));localStorage.setItem('chd-memo-v2-'+id,JSON.stringify(st))}catch(e){toast('저장 공간이 부족해요. 내 정원에서 사진/영상을 정리해 주세요');return null}
+  try{localStorage.setItem('chd-place-'+id,JSON.stringify(p));localStorage.setItem('chd-memo-v2-'+id,JSON.stringify(st))}catch(e){toast('저장 공간이 부족해요. 내 정원의 저장·공유에서 사진/영상을 정리해 주세요');return null}
   if(blog)setSettings({lastBlog:blog});return p}
 function kwTouch(id){recPatch(id,st=>{st.updated=Date.now()})}
 /* 드라이브 위치: 후기씨앗 / (블로그) / 키워드 / 카시트. 공유 폴더에서는 겹치는 중간 폴더가 생기지 않게 한 단계로 */
@@ -4034,16 +4039,24 @@ function dueRed(){const v=+getSettings().redD;return v>=0&&v<=7?v:1}
 function dueYel(){const v=+getSettings().yelD;return Math.max(v>=0&&v<=14?v:3,dueRed())}
 function dueLv(n){return n<=dueRed()?'bad':n<=dueYel()?'warn':''}
 function setSettings(o){try{localStorage.setItem('chd-settings',JSON.stringify(Object.assign(getSettings(),o)))}catch(e){}}
+/* 설정 한 줄: 오른쪽은 지금 값, 누르면 창이 열린다 */
+const CHEV='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function setRow(label,value,fn,o={}){const r=el('button','set-row'+(o.cls?' '+o.cls:''));r.type='button';r.append(el('span','set-l',label));
+  const val=el('span','set-v');if(value instanceof Node)val.append(value);else val.textContent=value||'';r.append(val);
+  if(!o.noChev){const c=el('span','set-c');c.innerHTML=CHEV;r.append(c)}
+  r.onclick=fn;return r}
+/* 설정 묶음: 한 번에 하나만 펼치고, 누른 줄은 손가락 아래 그대로 둔다. 내 정원에 다시 들어오면 접힌다(드라이브를 아직 안 이었으면 그 묶음만 열어 둔다: setTab) */
+let SET_OPEN='';
+function setFold(title,hint,rows,on){const g=el('div','set-f'),h=setRow(title,hint,null,{noChev:true,cls:'set-a'+(on?' on':'')}),c=el('span','set-c'),bd=el('div','set-in');
+  c.innerHTML=ICO_DOWN;h.append(c);rows.filter(Boolean).forEach(r=>bd.append(r));g.append(h,bd);
+  g.paint=()=>{const op=SET_OPEN===title;g.classList.toggle('open',op);h.setAttribute('aria-expanded',String(op))};g.paint();
+  h.onclick=()=>{const y=h.getBoundingClientRect().top;SET_OPEN=SET_OPEN===title?'':title;[...g.parentNode.children].forEach(x=>x.paint&&x.paint());
+    window.scrollBy({top:h.getBoundingClientRect().top-y,behavior:'instant'});if(SET_OPEN)g.scrollIntoView({block:'nearest',behavior:'smooth'})};
+  return g}
 function renderMe(){
   const v=$('#viewMe');v.innerHTML='';
   const pf=getProfile();
-  const CHEV='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const group=(title,rows)=>{const g=el('div','set-g');if(title)g.append(el('div','set-h',title));const box=el('div','set-box');rows.filter(Boolean).forEach(r=>box.append(r));g.append(box);return g};
-  const row=(label,value,fn,o={})=>{const r=el('button','set-row'+(o.cls?' '+o.cls:''));r.type='button';
-    const l=el('span','set-l',label);r.append(l);
-    const val=el('span','set-v');if(value instanceof Node)val.append(value);else val.textContent=value||'';r.append(val);
-    if(!o.noChev){const c=el('span','set-c');c.innerHTML=CHEV;r.append(c)}
-    r.onclick=fn;return r};
+  const group=(title,rows)=>{const g=el('div','set-g');if(title)g.append(el('div','set-h',title));const box=el('div','set-box');rows.filter(Boolean).forEach(r=>box.append(r));g.append(box);return g},row=setRow;
   /* 내 정원: 이번 달 새싹 + 올해 꽃 한 줄 */
   const gw=growNow(),gsN=getGroups();
   const hero=el('button','gd-hero');hero.type='button';
@@ -4064,10 +4077,11 @@ function renderMe(){
   const dOn=driveLinked();
   const rpg=el('div','set-g');rpg.append(el('div','set-h','내 기록'),reportBox());
   v.append(hero,yr,rpg,
-    group('글쓰기 설정',[row('내 블로그',getBlogs().length?getBlogs().map(x=>x.name).join(', '):'하나만 써요',()=>blogSheet()),row('체험단 플랫폼',dots,()=>platformSheet()),row('프롬프트',getSettings().promptTpl?'내 문구':'기본 문구',()=>promptSheet()),row('자주 가는 조합',gsN.length?gsN.slice(0,2).map(g=>g.name||groupName(g.with)).join(', ')+(gsN.length>2?' 외 '+(gsN.length-2):''):'저장해 두기',()=>profileSheet()),row('알림','다녀온 뒤 '+st.remindH+'시간 · 마감 '+(st.dueOff?'끔':'3일·1일 전'),()=>remindSheet()),row('길 안내 앱',navPick()?NAVS[navPick()][0]:'처음 누를 때 골라요',()=>navSheet()),row('마감 색','빨강 '+ddLab(dueRed())+' · 노랑 '+ddLab(dueYel()),()=>dueColorSheet())]),
-    canDrive()?group('저장·공유',[row('구글 드라이브',dOn?'연결됨':'연결 안 됨',()=>driveSheet(),{cls:dOn?'on':''}),dOn?row('전체 동기화','바뀐 것·빠진 사진/영상 맞추기',()=>syncAll()):null,dOn&&wifiSetOk()?row('와이파이에서만 올리기',getSettings().wifiOnly?'켬':'끔',()=>wifiSheet(),{cls:getSettings().wifiOnly?'on':''}):null,dOn&&freeOk()?row('저장 공간 정리','드라이브에 저장된 사진/영상 비우기',()=>storageSheet()):null,shareOk()?row('기록 공유',shareState(),()=>shareSheet()):null,dOn?row('백업·복원',lastBackup()?new Date(lastBackup()).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})+' 백업':'백업 전',()=>backupSheet()):null]):'',
-    group('정보',[row('사용법','',()=>document.body.classList.add('sheet')),row('의견 보내기','',()=>feedback()),row('디스코드 커뮤니티','사용법·문의',()=>openCommunity()),IS_APP?row('앱 평가하기','',()=>rateApp()):null,row('개인정보처리방침','',()=>privacySheet()),ver?row('버전',ver,null,{noChev:true,cls:'static'}):null]),
-    group('',[row('모든 데이터 지우기','',()=>deleteAllSheet(),{cls:'danger'})])
+    group('설정',[
+      setFold('글쓰기 설정','플랫폼·알림·길 안내',[row('내 블로그',getBlogs().length?getBlogs().map(x=>x.name).join(', '):'하나만 써요',()=>blogSheet()),row('체험단 플랫폼',dots,()=>platformSheet()),row('프롬프트',getSettings().promptTpl?'내 문구':'기본 문구',()=>promptSheet()),row('자주 가는 조합',gsN.length?gsN.slice(0,2).map(g=>g.name||groupName(g.with)).join(', ')+(gsN.length>2?' 외 '+(gsN.length-2):''):'저장해 두기',()=>profileSheet()),row('알림','다녀온 뒤 '+st.remindH+'시간 · 마감 '+(st.dueOff?'끔':'3일·1일 전'),()=>remindSheet()),row('길 안내 앱',navPick()?NAVS[navPick()][0]:'처음 누를 때 골라요',()=>navSheet()),row('마감 색','빨강 '+ddLab(dueRed())+' · 노랑 '+ddLab(dueYel()),()=>dueColorSheet())]),
+      canDrive()?setFold('저장·공유',dOn?'드라이브 연결됨':'드라이브 연결 안 됨',[row('구글 드라이브',dOn?'연결됨':'연결 안 됨',()=>driveSheet(),{cls:dOn?'on':''}),dOn&&freeOk()?row('저장 공간 정리','폰 용량 비우기',()=>storageSheet()):null,shareOk()?row('기록 공유',shareState(),()=>shareSheet()):null,dOn?row('백업·복원',lastBackup()?new Date(lastBackup()).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})+' 백업':'백업 전',()=>backupSheet()):null],dOn):null,
+      setFold('도움말·문의','',[row('사용법','',()=>document.body.classList.add('sheet')),row('의견 보내기','',()=>feedback()),row('디스코드 커뮤니티','사용법·문의',()=>openCommunity()),IS_APP?row('앱 평가하기','',()=>rateApp()):null]),
+      row('앱 정보',ver,()=>appInfoSheet())])
   );
 }
 function profileSheet(){openAct(b=>{
@@ -4147,17 +4161,17 @@ function dueColorSheet(){openAct(b=>{
 /* 와이파이에서만 올리기 (앱 0.9.26~) */
 const wifiSetOk=()=>{try{return IS_APP&&!!ChdNative.setWifiOnly&&verGte(ChdNative.version&&ChdNative.version(),'0.9.26')}catch(e){return false}};
 function wifiPush(){try{if(wifiSetOk())ChdNative.setWifiOnly(!!getSettings().wifiOnly)}catch(e){}}
-function wifiSheet(){openAct(b=>{
-  const hs=hInfo('와이파이에서만 올리기','켜면 데이터(LTE·5G)로 연결돼 있을 땐 저장을 미뤘다가, 와이파이에 연결되면 이어서 올려요. 앱이 꺼져 있으면 와이파이에 연결될 때 알림이 와요.');
-  hs[0].append(toggleSw(!!getSettings().wifiOnly,on=>{setSettings({wifiOnly:on});wifiPush();if(!on){UP_RESUME_T=0;setTimeout(resumeUploads,300)}try{renderMe()}catch(e){}toast(on?'와이파이에서만 올려요':'데이터로도 바로 올려요')},'와이파이에서만 올리기'));
-  b.append(...hs);
-})}
+/* 구글 드라이브 창: 이어져 있으면 전체 동기화와 와이파이 설정을 여기서 한다. 연결 해제는 한 번 더 묻는다 */
 function driveSheet(){openAct(b=>{
-  const on=driveLinked();
-  if(on)b.append(...hInfo('구글 드라이브',(getBlogs().length?'후기씨앗 / 블로그 / 년 월 / 일 가게이름':'후기씨앗 / 년 월 / 일 가게이름')+' 폴더에 기록 글, 사진/영상, 가이드가 저장돼요'));else b.append(el('h3','','구글 드라이브'),el('div','e-tip','연결하면 가게별 폴더에 기록 글과 사진/영상을 저장할 수 있어요'));
-  const db=el('button','e-btn'+(on?'':' primary'),on?'연결 해제':'구글 드라이브 연결');db.type='button';
-  db.onclick=()=>{closeAct();if(on){ChdNative.driveUnlink();localStorage.removeItem('chd-upbad');toast('연결을 해제했어요');renderMe()}else ChdNative.driveConnect()};
-  b.append(db);
+  if(!driveLinked()){b.append(el('h3','','구글 드라이브'),el('div','e-tip','연결하면 가게별 폴더에 기록 글과 사진/영상을 저장할 수 있어요'),btnEl('구글 드라이브 연결','e-btn primary',()=>{closeAct();ChdNative.driveConnect()}));return}
+  const wf=wifiSetOk();
+  {const [h,tip]=hInfo('구글 드라이브',[(getBlogs().length?'후기씨앗 / 블로그 / 년 월 / 일 가게이름':'후기씨앗 / 년 월 / 일 가게이름')+' 폴더에 기록 글, 사진/영상, 가이드가 저장돼요',...(wf?['와이파이에서만 올리기를 켜면 데이터(LTE·5G)로 연결돼 있을 땐 저장을 미뤘다가, 와이파이에 연결되면 이어서 올려요. 앱이 꺼져 있으면 와이파이에 연결될 때 알림이 와요.']:[])]);b.append(sheetHead(h,[['완료','pri',closeAct]],tip))}
+  const bx=el('div','set-box'),two=(t,d)=>{const l=el('span','set-l g2');l.append(el('b','',t),el('small','',d));return l};
+  {const r=btnEl('','set-row on',()=>{closeAct();syncAll()});r.append(two('전체 동기화','바뀐 내용과 빠진 사진/영상을 맞춰요'),el('span','set-v','맞추기'));bx.append(r)}
+  if(wf){const r=el('div','set-row'),sw=toggleSw(!!getSettings().wifiOnly,on=>{setSettings({wifiOnly:on});wifiPush();if(!on){UP_RESUME_T=0;setTimeout(resumeUploads,300)}toast(on?'와이파이에서만 올려요':'데이터로도 바로 올려요')},'와이파이에서만 올리기');
+    r.append(two('와이파이에서만 올리기','데이터일 땐 기다렸다가 이어서 올려요'),sw);r.onclick=()=>sw.click();bx.append(r)}
+  const off=el('div','danger-link');off.append(btnEl('연결 해제','',async()=>{if(!(await askConfirm('구글 드라이브 연결을 해제할까요?','연결 해제',true,'드라이브에 저장한 파일은 그대로 남아요.')))return;closeAct();ChdNative.driveUnlink();localStorage.removeItem('chd-upbad');toast('연결을 해제했어요');renderMe()}));
+  b.append(bx,off);
 })}
 
 /* ---------- 위젯 연동 (앱) ---------- */
@@ -4991,15 +5005,21 @@ function backupSheet(){openAct(b=>{
   const bx=el('div','set-box mv-box'),rs=btnEl('','set-row',async()=>{if(!(await askConfirm('드라이브에서 복원할까요?','복원하기',true,'지금 폰에 있는 기록이 백업 내용으로 바뀌어요. 사진은 없는 것만 받아와요.')))return;closeAct();dpShow('restore');ChdNative.driveRestore()});
   rs.append(el('span','set-l','드라이브에서 복원'));bx.append(rs);b.append(bx,btnEl('지금 백업','e-btn primary',()=>{closeAct();runBackup(false)}));
 })}
-/* ---------- 모든 데이터 지우기 ---------- */
+/* ---------- 앱 정보 · 모든 데이터 지우기 ---------- */
+/* 모든 데이터 지우기는 설정 목록에 두지 않는다. 스크롤하다 잘못 누를까 봐 겁난다는 의견(2026-12-24)으로 이 창 안으로 옮김. 손가락이 닿기 쉬운 맨 아랫줄도 피한다 */
+function appInfoSheet(){openAct(b=>{b.append(sheetHead('앱 정보',[['완료','pri',closeAct]]));
+  const bx=el('div','set-box');if(IS_APP)bx.append(setRow('버전',appVer(),null,{noChev:true,cls:'static'}));
+  bx.append(setRow('모든 데이터 지우기','한 번 더 확인해요',()=>deleteAllSheet()),setRow('개인정보처리방침','',()=>privacySheet()));b.append(bx);
+})}
 function deleteAllSheet(){openAct(b=>{
-  b.append(el('h3','','모든 데이터를 지울까요?'),el('div','e-tip','이 폰의 기록, 현장 메모, 사진/영상, 갈 곳, 설정이 모두 지워지고 되돌릴 수 없어요. 구글 드라이브에 저장한 파일과 갤러리 원본은 그대로 남아요.'));
-  const inp=document.createElement('input');inp.type='text';inp.placeholder='지우려면 "삭제"라고 입력';
+  b.append(el('h3','','모든 데이터를 지울까요?'),el('div','e-tip','이 폰의 기록, 현장 메모, 사진/영상, 갈 곳, 설정이 모두 지워지고 되돌릴 수 없어요.'),el('div','e-tip','구글 드라이브에 저장한 파일과 갤러리 원본은 그대로 남아요.'));
+  const inp=document.createElement('input');inp.type='text';inp.className='da-in';inp.placeholder='지우려면 "삭제"라고 입력';
   const row=el('div','done-row');const no=el('button','e-btn primary','취소');no.type='button';no.onclick=closeAct;
   const yes=el('button','e-btn danger','모두 지우기');yes.type='button';yes.onclick=()=>{if(inp.value.trim()!=='삭제'){shake(inp);toast('"삭제"라고 입력해 주세요');inp.focus();return}
     if(delWait())return;
     if(IS_APP&&ChdNative.deleteAll)ChdNative.deleteAll();const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('chd-'))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));
     closeAct();toast('모두 지웠어요');setTimeout(()=>location.reload(),700)};
+  inp.oninput=()=>yes.classList.toggle('dim',inp.value.trim()!=='삭제');inp.oninput();
   row.append(no,yes);b.append(inp,row);
 })}
 /* ---------- 의견 보내기·평가·개인정보 ---------- */

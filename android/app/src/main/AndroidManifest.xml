@@ -33,11 +33,13 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- 세로로만 쓴다(폰을 돌려도 가로로 바뀌지 않게). 안드로이드 16부터 태블릿처럼 큰 화면은 이 값을 따르지 않는다 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
