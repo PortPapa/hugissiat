@@ -844,6 +844,30 @@ button.acc{margin-bottom:0;overflow:visible}
 .impq small{font-size:12px;font-weight:500;line-height:1.25}.impq b{font-size:14px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
 .impq i{position:absolute;left:0;bottom:0;height:5px;width:0;background:var(--acc);transition:width .2s}
 .impq[data-imp=pill]{flex-direction:row;gap:5px}.impq[data-imp=pill] small{font-size:inherit}.impq[data-imp=pill] b{font-size:inherit}.impq[data-imp=pill] i{height:3px}
+
+/* 1 저장 안 됨 */
+.up-bad{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:13px;font-weight:700;color:var(--red);white-space:nowrap}
+.up-bad i{flex:none;width:15px;height:15px;border-radius:50%;background:var(--red);color:#fff;font-style:normal;font-size:11px;font-weight:800;line-height:15px;text-align:center}
+.rc-st .bad{background:var(--red-soft)}.rc-st .bad b i{background:var(--red)}.rc-st .bad span{color:var(--red);font-weight:700}
+.rc-bad{background:var(--red-soft);border-radius:16px;padding:13px 15px;margin:0 0 10px}.rc-bad b{color:var(--red);font-size:16px}.rc-bad p{margin:4px 0 0!important;font-size:14px;line-height:1.5;color:var(--ink);word-break:keep-all}
+/* 2 홈 */
+.view .td-big{flex-direction:column;align-items:stretch;gap:14px;padding:16px;border-radius:20px;margin-bottom:10px}
+.tb-h{display:flex;align-items:center;gap:14px}.td-big .tb-h .th{width:84px;height:84px;border-radius:18px}
+.td-big .nm{font-size:20px;letter-spacing:-.3px;white-space:normal}.tb-t{font-size:17px;font-weight:700;color:var(--acc-ink);margin:3px 0 6px}.tb-t span{font-size:14px;font-weight:500;color:var(--sub);margin-left:7px}
+.td-big .sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.td-big .pf,.td-big .due{margin-left:0}
+.tb-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tb-b button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;min-height:50px;font:inherit;font-size:16px;font-weight:700}.tb-b button.pri{background:var(--acc);border-color:var(--acc);color:#fff}.tb-b button:only-child{grid-column:1/-1}
+/* 3 중간 화면 */
+.mid-l{margin-top:4px!important}.mid-all{border:0;background:none;font:inherit;font-size:14px;color:var(--sub);text-decoration:underline;text-underline-offset:4px;min-height:44px;padding:0 2px;margin-top:10px}
+/* 4 위쪽 탭: 이름을 늘 보이게, 자리 고정 */
+.pills{gap:6px}.pills button,.pills button.on{flex:1 1 0;min-width:0;gap:4px}.pills button .t{display:inline;font-size:13px;font-weight:600;letter-spacing:-.3px}.pills button.on .t{font-weight:700}.pills button svg{width:20px;height:20px;flex:none}
+.tab-n{left:auto;right:1px;top:-4px}
+/* 길 안내 */
+.ps-adr{display:flex;align-items:center;gap:2px;font-size:13px;color:var(--sub);line-height:1.5;margin:4px 0}.ps-adr span{flex:1;min-width:0;word-break:keep-all}.ps-adr button{flex:none;border:0;background:none;font:inherit;font-weight:600;color:var(--acc-ink);min-height:44px;padding:0 9px}
+.nv-s{margin:-4px 0 14px;font-size:14px;color:var(--sub)}.set-row .pdot{flex:none}
+/* 접는 칸: 선택지와 바로 아래 입력칸이 붙지 않게 */
+.acc-b .chips+div[class=""],.acc-b .chips+div:not([class]){margin-top:10px}
+/* 5 안내 글: 낱말 중간에서 줄이 바뀌지 않게 */
+#toast{width:max-content;max-width:calc(100vw - 40px);box-sizing:border-box;word-break:keep-all;line-height:1.45}#toast .undo{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1155,6 +1179,7 @@ async function fetchPlace(input){
     if(!/(^|\.)naver\.(me|com)$/.test(host))throw linkErr('네이버 지도/플레이스 링크가 아니에요');
     let fu=m[0];if(host==='naver.me'){fu=(await nativeGet(m[0])).url||'';
       if(otherNaver(fu))throw Object.assign(linkErr('가게(플레이스) 링크가 아닌 것 같아요'),{other:true})}   // 블로그 글·브랜드커넥트 등으로 이어지는 짧은 주소
+    if(/^https?:\/\/(m\.)?blog\.naver\.com\//.test(fu))throw linkErr('블로그 글 주소예요. 네이버 지도에서 가게를 열고 공유 링크를 복사해 주세요');
     id=placeNo(fu);if(!id)throw linkErr('가게(플레이스) 링크가 아닌 것 같아요');
   }
   const r=await nativeGet(`https://m.place.naver.com/place/${id}/home`);
@@ -2052,6 +2077,11 @@ window.chdUpDone=(rid,name,id)=>{const cur=recPatch(rid,st=>{st.upPh=Array.isArr
   if(cur)document.querySelectorAll('.thumbs .th,.rv-ph,.rc-ph button').forEach(t=>{if(t.dataset.n!==name)return;if(t.closest('.rc-ph'))t.classList.add('up');else if(!t.querySelector('.up'))t.append(el('i','up'))})};
 /* 끊긴 업로드 이어서: 저장 요청을 보관했다가 끝나면 지우고, 앱으로 돌아올 때 남은 것을 다시 보낸다(이미 올라간 사진은 건너뜀) */
 function upJobs(){try{return JSON.parse(localStorage.getItem('chd-upjobs')||'{}')||{}}catch(e){return {}}}
+/* 드라이브에 저장하지 못한 채 멈춰 있는 기록 { 기록: {why, msg} }. 다시 저장되면 지운다 */
+function upBad(){try{return JSON.parse(localStorage.getItem('chd-upbad')||'{}')||{}}catch(e){return {}}}
+function setUpBad(rid,v){const o=upBad();if(v)o[rid]=v;else if(o[rid])delete o[rid];else return;try{localStorage.setItem('chd-upbad',JSON.stringify(o))}catch(e){}}
+/* 지금 올리는 중이면 아님. 못 올린 사진을 앱에서 빼서 드라이브와 다시 같아졌으면 지운다 */
+function driveBad(id){id=String(id);if(UPQ[id])return null;const b=upBad()[id];if(!b)return null;try{const J=jobFor(id,true);if(J&&J.synced){setUpBad(id,null);return null}}catch(e){}return b}
 function setUpJobs(o){try{localStorage.setItem('chd-upjobs',JSON.stringify(o))}catch(e){}}
 let UP_RESUME_T=0;
 const wifiOk=()=>{try{return !(IS_APP&&ChdNative.netOk)||ChdNative.netOk()}catch(e){return true}};
@@ -2121,7 +2151,7 @@ function jobFor(rid,mirror){
 function queueJob(rid,J,quiet){
   rid=String(rid);if(UPQ[rid])return false;goneSend(rid); // 앱에서 뺀 사진 중 아직 드라이브에 남은 것부터 휴지통으로
   const job=JSON.stringify(J.job);UPQ[rid]={name:J.name,p:0,t:Date.now(),job:J.job};UP_LAST=rid;
-  const js=upJobs();js[rid]={job,name:J.name,t:Date.now()};setUpJobs(js);
+  const js=upJobs(),nb=+(js[rid]||{}).bad||0;js[rid]={job,name:J.name,t:Date.now(),...(nb?{bad:nb}:{})};setUpJobs(js);
   if(!quiet)dpShow('save',J.name);
   adGate('drive',()=>ChdNative.driveSave(job));return true;
 }
@@ -2184,13 +2214,17 @@ window.chdDrive=s=>{
   const b=$('#btnDrive');if(b&&mine){b.disabled=false;b.classList.remove('busy');b.style.removeProperty('--p');driveLbl(S&&S.drive?'드라이브에 다시 저장':'드라이브에 저장')}
   const card=DP.on&&DP.op==='save',more=o.queue>0||Object.keys(UPQ).length>0,who=o.name?o.name+' · ':'';
   if(o.ok&&o.connected){if(card)dpEnd(true,'구글 드라이브를 연결했어요');else toast('구글 드라이브를 연결했어요');if(TAB==='me')renderMe();return}
-  if(o.ok&&rid){const js=upJobs();if(js[rid]){delete js[rid];setUpJobs(js)}}
+  if(o.ok&&rid){setUpBad(rid,null);const js=upJobs();if(js[rid]){delete js[rid];setUpJobs(js)}}
   if(o.ok){let job=q&&q.job;if(!job){try{job=JSON.parse((upJobs()[rid]||{}).job||'null')}catch(e){}}
     markDrive(rid,o,job);if(b&&mine)driveLbl('드라이브에 다시 저장');
     const m=who+'드라이브에 저장했어요'+(o.added?' · 사진/영상 '+o.added+'개':'')+(o.trashed?' · 뺀 것 '+o.trashed+'개 정리':'')+(o.gone&&o.gone.length?' · 원본이 없는 영상 '+o.gone.length+'개는 빠졌어요':'')+(o.guideFail?' · 가이드 일부 실패':'');if(card&&!more)dpEnd(true,m);else toast(m);if(TAB==='me')renderMe();try{if(typeof renderView==='function'&&!inFlow())renderView()}catch(e){}refreshCard(rid);return}
-  /* 인터넷이 끊긴 것은 연결되면 이어서 한다. 드라이브가 가득 찼거나 같은 까닭으로 세 번 안 되면 자동으로는 그만한다 */
-  if(rid&&o.why){const js=upJobs(),j=js[rid];if(j){if(o.why==='full'||((o.why==='part'||o.why==='http')&&(j.bad=(+j.bad||0)+1)>=3))delete js[rid];setUpJobs(js)}}
-  const em=who+(o.error||'저장하지 못했어요');if(card&&!more)dpEnd(false,em);else toast(em);if(TAB==='me')renderMe();refreshCard(rid);
+  /* 인터넷이 끊긴 것은 연결되면 이어서 한다. 드라이브가 가득 찼거나 같은 까닭으로 세 번 안 되면 자동으로는 그만하고, 저장하지 못했다고 남긴다.
+     구글 연결이 끊긴 것은 다시 연결하면 이어지지만 그때까지 멈춰 있으니 바로 남긴다(로그인 창을 닫은 것은 기록 번호 없이 와서 여기 안 온다).
+     까닭(why)을 안 알려 주는 앱(0.9.29까지)은 연결이 끊겼는지만 보고, 나머지는 계속 다시 해 보되 세 번째부터 남긴다 */
+  if(rid){const js=upJobs(),j=js[rid],w=o.why||(canDrive()&&!driveLinked()?'auth':''),bad=()=>setUpBad(rid,{why:w,msg:String(o.error||''),t:Date.now()});
+    if(w==='auth')bad();
+    else if(!['net','wait','stop'].includes(w)){if(j)j.bad=(+j.bad||0)+1;if(w==='full'||(j&&j.bad>=3)){bad();if(w==='full'||w==='part'||w==='http')delete js[rid]}setUpJobs(js)}}
+  const em=who+(o.error||'저장하지 못했어요');if(card&&!more)dpEnd(false,em);else toast(em);if(TAB==='me')renderMe();try{if(rid&&TAB!=='me'&&!inFlow())renderView()}catch(e){}refreshCard(rid);
 };
 /* ---------- 웹(hugissiat.com)에서 추가한 갈 곳 받기 ---------- */
 function verGte(v,w){const a=String(v||'0').split('.').map(Number),b=w.split('.').map(Number);for(let i=0;i<3;i++){if((a[i]||0)>(b[i]||0))return true;if((a[i]||0)<(b[i]||0))return false}return true}
@@ -2795,6 +2829,7 @@ function applyPlace(d){
   try{localStorage.setItem(LAST_KEY,JSON.stringify(PLACE));localStorage.setItem('chd-place-'+PLACE.id,JSON.stringify(PLACE))}catch(e){}
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   KEY='chd-memo-v2-'+PLACE.id;let isNewRec=true,raw0=null;try{raw0=localStorage.getItem(KEY);isNewRec=!raw0}catch(e){}S=load();if(!S){if(raw0&&raw0!=='null')try{localStorage.setItem('chd-bak-'+PLACE.id,raw0)}catch(e){}S=init()}
+  MORE_ALL=false;moveOld();
   if(isNewRec&&!S.created)S.created=Date.now();VIS_C=null;if(isNewRec)remindWrite(PLACE);   // 새 기록은 만든 날을 적어 둔다(방문일이 없을 때 같은 날인지 가리는 데 쓴다)
   usePhotoKey(PLACE.id);
   loadPhotos();
@@ -2905,6 +2940,15 @@ function toggleItem(name,price){
   else{S.items=S.items.filter(i=>i.name.trim()||i.detail.trim()||fv(i.tags));S.items.push(newItem(name,price||''))}
   if(!S.items.length)S.items.push(newItem());
 }
+/* '여기까지' 화면에서 고르는 질문: 보이는 이름, 답이 들어가는 칸 */
+const MORE={day:['그날 날씨','when weather'],way:['가는 길','transport findEase exterior reserve'],arrive:['주차 · 붐빔','parking parkingDetail crowd crowdStory wait serve duration checkin'],space:['분위기','vibe spaceOpt amenity spaceMemo'],people:['응대','sides sidesMemo staff staffStory service'],react:['같이 간 사람 반응','react reactStory'],insight:['예상과 달랐던 점','surprise compare expertise'],info:['알아두면 좋은 것','hours price promo tips tipsMemo'],free:['그 밖에','freeMemo']};
+let MORE_ALL=false; // '차례로 다 답하기'로 들어왔나
+const moreHas=id=>!!MORE[id]&&MORE[id][1].split(' ').some(k=>{const v=fv(S.f[k]);return !!v&&!(k==='when'&&S.autoWhen&&v===whenAuto(S.f.visitDate,S.f.visitTime))});
+const inMore=cs=>!!cs.core&&S.step>cs.core&&!(cs[S.step]||{}).done; // 핵심 다음의 골라 답하는 질문인가
+const stepsDone=st=>{const i=(st&&st.step)||0,c=(st&&st.co)||0;return c&&i>c?c:i};
+/* 질문 순서가 바뀌기 전에 쓰던 기록: 지나온 질문은 두고, 아직 안 지나온 핵심 질문부터 잇는다. S.co: 그 기록의 핵심 질문 수(새 순서로 옮겼다는 표시) */
+function moveOld(){try{if(!S||S.co!=null||!PLACE)return;const cs=easyCards(),co=cs.core||0,i=S.step||0;
+  if(co&&i>0){const cur=cs.old[i],seen=cs.old.slice(0,i);if(!cur||cur==='done')S.step=cs.length-1;else{const n=cs.slice(0,co).findIndex(c=>!seen.includes(c.id));S.step=n<0?co:n}}S.co=co}catch(e){}}
 function easyCards(){
   const C=CATS[S.cat],visit=S.cat!=='product',cards=[],X=catTxt(S.cat);
   if(!PLACE)cards.push({id:'start',src:'시작',q:'어디 다녀왔어요?',nextLabel:'링크 없이 쓰기',nextFn:manualStart,body:b=>{
@@ -2915,7 +2959,7 @@ function easyCards(){
       try{const d=await fetchPlace(inp.value);useLink(inp.value);go2.disabled=false;go2.textContent='가져오기';msg.textContent='';afterFetch(d)}catch(e){msg.textContent=e.message||String(e);go2.disabled=false;go2.textContent='가져오기';if(e&&e.input)shake(inp)}};
     go2.onclick=run;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};
     if(RESUME&&RESUME.name){
-      const r=RESUME;let st=0;try{st=(JSON.parse(localStorage.getItem('chd-memo-v2-'+r.id)||'{}').step||0)}catch(e){}
+      const r=RESUME;let st=0;try{const x=JSON.parse(localStorage.getItem('chd-memo-v2-'+r.id)||'{}');st=x.co!=null&&(!x.co||x.step<x.co)?x.step||0:0}catch(e){}
       const rb=el('button','e-btn on',`이어서 쓰기: ${r.name}${st?` (${st+1}번째 질문부터)`:''}`);rb.type='button';
       rb.onclick=()=>{RESUME=null;applyPlace(r)};
       b.append(rb,el('div','e-label','다른 가게'));
@@ -3102,6 +3146,13 @@ function easyCards(){
     if(canDrive()){const e4=el('button','','다른 방법으로 보내기');e4.type='button';e4.onclick=()=>otherSend();lk.append(el('span','','·'),e4)}
     b.append(lk);
   }});
+  /* 방문은 핵심 질문을 먼저 하고 '여기까지' 화면에서 끝낼 수 있다. 나머지는 거기서 골라 답하고 돌아온다 */
+  if(visit&&PLACE){const CO=['with','why','stay','menu','item-','kid','rate','cons','wrap'],is=(c,k)=>k==='item-'?c.id.startsWith(k):c.id===k;
+    const core=CO.flatMap(k=>cards.filter(c=>is(c,k))),rest=cards.filter(c=>!c.done&&!core.includes(c)),n=core.length;
+    const mid={id:'mid',mid:true,src:'여기까지',q:'여기까지면 충분해요',body:b=>{MORE_ALL=false;const bx=el('div','chips');
+      rest.forEach((c,i)=>{const on=moreHas(c.id),x=btnEl((MORE[c.id]||[c.src])[0],'chip'+(on?' on':''),()=>goStep(n+1+i));x.setAttribute('aria-pressed',String(on));bx.append(x)});
+      b.append(el('div','e-label mid-l','더 남기고 싶은 것만 골라요'),bx,btnEl('차례로 다 답하기','mid-all',()=>{MORE_ALL=true;goStep(n+1)}))}};
+    const out=[...core,mid,...rest,...cards.filter(c=>c.done)];out.core=n;out.old=cards.map(c=>c.id);return out}
   return cards;
 }
 /* 완성 화면 한 줄 요약: 답·사진·현장 메모 수(0인 것은 뺀다). 자동으로 채운 방문 시간대·제품 종류는 답으로 세지 않는다. 답이 없으면 꽃가루도 뿌리지 않는다 */
@@ -3119,18 +3170,18 @@ function whenOpts(){const v=S&&S.f&&/^\d{4}-\d{2}-\d{2}$/.test(S.f.visitDate||''
 function whenAuto(vd,vt){if(!vd||!vt)return '';const h=+String(vt).split(':')[0],k=isWkend(vd);return h<11?'오전':h>=21?'늦은 밤':!k&&isHoli(vd)?'':(k?'주말 ':'평일 ')+(h<16?'점심':'저녁')}
 function autoWhen(){if(S.autoWhen)return;S.autoWhen=1;const w=rv('when');if(!w.sel)w.sel=whenAuto(S.f.visitDate,S.f.visitTime);save()}
 function updTop(){
-  const g=document.querySelector('#easy .e-pg');if(!g)return;const n=easyCards().length-1,r=(S.step+1)/n; // n: 완성 화면을 뺀 질문 수
-  g.innerHTML=sproutSvg(r>=.6?2:r>=.25?1:0);const bar=el('span','e-pbar'),fi=el('i');fi.style.width=Math.round(r*100)+'%';bar.append(fi);g.append(bar,el('span','e-cnt',(S.step+1)+'/'+n));g.setAttribute('aria-label',`질문 ${S.step+1} / ${n}`);
+  const g=document.querySelector('#easy .e-pg');if(!g)return;const cs=easyCards(),co=cs.core||0,ex=inMore(cs),one=ex&&!MORE_ALL,n=ex?cs.length-co-2:co||cs.length-1,at=ex?S.step-co:Math.min(S.step+1,n),r=one?1:at/n; // n: 완성 화면을 뺀 질문 수, 방문은 핵심 질문 수. 골라 답하는 것은 세지 않고, 차례로 다 답할 때만 따로 센다
+  g.innerHTML=sproutSvg(r>=.6?2:r>=.25?1:0);const bar=el('span','e-pbar'),fi=el('i');fi.style.width=Math.round(r*100)+'%';bar.append(fi);g.append(bar,el('span','e-cnt',(ex?'더 적기 ':'')+(one?'':at+'/'+n)));g.setAttribute('aria-label',one?'더 적기':`질문 ${at} / ${n}`);
 }
-/* 아래 단추 하나: 답이 없으면 '건너뛰기', 답하면 '다음', 마지막 질문이면 '완성하기'. 하는 일은 모두 다음으로 넘어가기 */
+/* 아래 단추 하나: 답이 없으면 '건너뛰기', 답하면 '다음', 마지막 질문이면 '완성하기'. '여기까지'에서 하나만 골라 온 질문은 '돌아가기'와 '완료'(둘 다 '여기까지'로). 하는 일은 모두 다음으로 넘어가기 */
 var EASY_UP=null;
-function easyFoot(c,body,last){const b=btnEl('','e-btn',()=>c.nextFn?c.nextFn():go(1));
+function easyFoot(c,body,last,one){if(c.mid)return btnEl('완성하기','e-btn primary',()=>goStep(easyCards().length-1));const b=btnEl('','e-btn',()=>c.nextFn?c.nextFn():go(1));
   if(c.nextLabel){b.className='e-btn ghost';b.textContent=c.nextLabel;return b}
   const has=()=>!!body.querySelector('.chip.on,.e-btn.on,.preset.on,.seg button.on')||[...body.querySelectorAll('.stars')].some(x=>+x.getAttribute('aria-valuenow')>0)||[...body.querySelectorAll('input[type=text],textarea')].some(x=>x.value.trim());
-  EASY_UP=()=>{const h=has();b.className='e-btn '+(h||last?'primary':'skip');b.textContent=last?'완성하기':h?'다음':'건너뛰기'};EASY_UP();return b}
+  EASY_UP=()=>{const h=has();b.className='e-btn '+(h||last?'primary':'skip');b.textContent=last?'완성하기':one?(h?'완료':'돌아가기'):h?'다음':'건너뛰기'};EASY_UP();return b}
 function renderEasy(){
   const box=$('#easy');box.innerHTML='';document.querySelectorAll('.conf').forEach(x=>x.remove());
-  const cards=easyCards();S.step=Math.max(0,Math.min(S.step||0,cards.length-1));
+  const cards=easyCards();S.step=Math.max(0,Math.min(S.step||0,cards.length-1));S.co=cards.core||0;
   const c=cards[S.step];EASY_UP=null;
   box.classList.toggle('is-done',!!c.done);
   if(c.id!=='start'&&!c.done)box.append(el('div','e-pg')); // 이전 질문은 위쪽 <, 남은 질문 건너뛰기는 점 세 개 메뉴에
@@ -3152,8 +3203,8 @@ function renderEasy(){
     opt('네',1);opt('보통',2);opt('아니요',-1);
     body.append(ch);
     if(st[h.t]===-1){body.append(el('div','e-label','어땠어요?'),eText(()=>S.hnote[h.t],x=>S.hnote[h.t]=x,'예: 주말 점심인데 오히려 한산했어요',true))}
-  }else if(c.body){if(c.done)maybeAskRate();c.body(body);if(!['done','start','with'].includes(c.id))accordionize(body,c.id)}
-  if(showNext){const f=el('div','e-foot');box.append(f);f.append(easyFoot(c,body,!!(cards[S.step+1]&&cards[S.step+1].done)))}
+  }else if(c.body){if(c.done)maybeAskRate();c.body(body);if(!['done','start','with','mid'].includes(c.id))accordionize(body,c.id)}
+  if(showNext){const f=el('div','e-foot');box.append(f);f.append(easyFoot(c,body,!!(cards[S.step+1]&&cards[S.step+1].done)&&(MORE_ALL||!inMore(cards)),inMore(cards)&&!MORE_ALL))}
   if(c.done&&!S.done){S.done=true;save();if(PLACE&&IS_APP&&ChdNative.cancelReminder)ChdNative.cancelReminder(String(PLACE.id))}
   updTop();window.scrollTo(0,0);updChrome();
 }
@@ -3178,13 +3229,14 @@ window.chdBack=()=>{
   const pv=document.querySelector('#previewPane.open');if(pv){pv.classList.remove('open');return true}
   if(inFlow()){
     if(S.mode==='full'){setMode('easy');return true}
-    if(backStep()){goStep(S.step-1);return true} // 위쪽 <와 같게(완성 화면이면 홈으로)
+    if(backStep()){go(-1);return true} // 위쪽 <와 같게(완성 화면이면 홈으로)
     goHome();return true;
   }
   if(TAB!=='home'){setTab('home');return true}
   return false;
 };
-function go(d){goStep((S.step||0)+d)}
+/* 골라 답하는 질문에서는 다음도 이전도 '여기까지' 화면으로 */
+function go(d){const cs=easyCards();goStep(inMore(cs)&&!MORE_ALL?cs.core:(S.step||0)+d)}
 function setMode(m,anchor){
   S.mode=m;document.body.classList.toggle('easy',m==='easy');$('#btnMode').textContent=m==='easy'?'자세히 쓰기':'쉽게 쓰기';
   if(m==='easy'){refresh();renderEasy()}
@@ -3246,12 +3298,12 @@ function goHome(){autoSyncCur();document.querySelectorAll('.conf').forEach(x=>x.
 }
 /* 위쪽 <: 자세히 쓰기 → 질문, 질문 → 이전 질문, 첫 질문과 완성 화면 → 홈. 쓰다가 바로 나가는 길은 점 세 개 메뉴의 '홈으로 나가기' */
 function backStep(){return S.mode==='easy'&&S.step>0&&!(easyCards()[S.step]||{}).done}
-$('#topBack').onclick=()=>{if(S.mode==='full')setMode('easy');else if(backStep())goStep(S.step-1);else goHome()};
+$('#topBack').onclick=()=>{if(S.mode==='full')setMode('easy');else if(backStep())go(-1);else goHome()};
 $('#btnMore').onclick=()=>openAct(b=>{
   const bx=el('div','set-box'),B=(l,fn)=>{const x=btnEl('','set-row',()=>{closeAct();fn()});x.append(el('span','set-l',l));bx.append(x)};
   if(inFlow()){
     B('홈으로 나가기',goHome);
-    if(S.mode==='easy'){const cs=easyCards(),di=cs.findIndex(x=>x.done),left=di-S.step;if(PLACE&&left>1)B('남은 질문 '+left+'개 건너뛰고 완성하기',()=>goStep(di))}
+    if(S.mode==='easy'){const cs=easyCards(),di=cs.findIndex(x=>x.done),co=cs.core||0,left=!co||(MORE_ALL&&inMore(cs))?di-S.step:co-S.step;if(PLACE&&left>1)B('남은 질문 '+left+'개 건너뛰고 완성하기',()=>goStep(di))}
     B(S.mode==='easy'?'자세히 쓰기':'쉽게 쓰기',()=>setMode(S.mode==='easy'?'full':'easy'));
     B('기록 글 복사',()=>$('#btnCopy').click());
     B('파일로 저장',()=>$('#btnDown').click());
@@ -3300,7 +3352,7 @@ function deleteRecord(id){VIS_C=null;
       const t=el('button','e-btn','드라이브에서도 휴지통으로');t.type='button';t.onclick=()=>{closeAct();ChdNative.driveSave(JSON.stringify({op:'trash',folderId:fid,rid:String(id)}))};
       b.append(k,t)}),450)}
   if(IS_APP&&ChdNative.deletePhotos)try{ChdNative.deletePhotos(String(id))}catch(e){}
-  ['chd-memo-v2-','chd-place-','chd-qm-','chd-guide-'].forEach(p=>{try{localStorage.removeItem(p+id)}catch(e){}});try{const js=upJobs();if(js[id]){delete js[id];setUpJobs(js)}}catch(e){}
+  ['chd-memo-v2-','chd-place-','chd-qm-','chd-guide-'].forEach(p=>{try{localStorage.removeItem(p+id)}catch(e){}});try{const js=upJobs();if(js[id]){delete js[id];setUpJobs(js)}setUpBad(id,null)}catch(e){}
   removePlan(id);
   try{const l=JSON.parse(localStorage.getItem(LAST_KEY)||'null');if(l&&String(l.id)===String(id))localStorage.removeItem(LAST_KEY)}catch(e){}
   if(RESUME&&String(RESUME.id)===String(id))RESUME=null;
@@ -3406,10 +3458,10 @@ function kwSheet(keep){if(!isKwP(PLACE)||!S)return;const y=keep?$('#act').scroll
     const nm=el('div','ps-nm');nm.append(pl.name);if(many&&S.f.blog)nm.append(el('span','ps-cat',S.f.blog));b.append(nm);
     const dd=saved?new Date(d0.at):null;
     const mt=[PHOTOS.length?'사진/영상 '+PHOTOS.length+'개':'',qm.length?'메모 '+qm.length+'개':'',busy?'드라이브에 저장하는 중':saved?(same?(dd.getMonth()+1)+'/'+dd.getDate()+' 드라이브 저장':'드라이브에 안 올라간 내용이 있어요'):''].filter(Boolean).join(' · ');
-    if(mt)b.append(el('div','ps-meta',mt));
+    if(mt)b.append(el('div','ps-meta',mt));const bad=driveBad(id);if(bad)b.append(badLine(bad));
     const acts=el('div','ps-acts kw-acts');const A=(ic,label,fn,main)=>{const x=el('button','ps-act'+(main?' main':''));x.type='button';const i=el('i');i.innerHTML=IC[ic];x.append(i,label);x.onclick=fn;acts.append(x);return x};
     A('mic','메모',()=>kwMemo(),true);A('cam','사진/영상',()=>pickPhotos());
-    if(canDrive()){const x=A('drive',busy?'저장 중':!saved?'드라이브 저장':same?'저장됨':'다시 저장',()=>kwSave());x.disabled=busy}
+    if(canDrive()){const x=A('drive',busy?'저장 중':bad?'다시 저장':!saved?'드라이브 저장':same?'저장됨':'다시 저장',()=>kwSave());x.disabled=busy}
     else A('copy','복사',()=>$('#btnCopy').click());
     b.append(acts);
     const H=(t,l,fn)=>{const h=el('div','rc-h');h.append(el('b','',t));if(l){const x=el('button','',l);x.type='button';x.onclick=fn;h.append(x)}b.append(h)};
@@ -3484,7 +3536,7 @@ const THUMB_BASE='https://appassets.androidplatform.net/thumbs/';
 function kwCard(r){const st=recState(r.id)||{},nq=getQM(r.id).length,qn=kwQN(st);let ns=[];try{ns=IS_APP&&ChdNative.photoNames?JSON.parse(ChdNative.photoNames(String(r.id))||'[]'):[]}catch(e){}
   ns=phSort(ns.map(n=>({name:n}))).reverse();
   const c=el('button','kw-c');c.type='button';const h=el('div','kw-h');h.append(el('b','',r.name));if(getBlogs().length>1&&r.blog)h.append(el('span','',r.blog));h.append(el('small','',recDate(r)));c.append(h);
-  c.append(el('div','kw-s',[ns.length?'사진/영상 '+ns.length+'개':'',nq?'메모 '+nq+'개':'',qn?'경험 '+qn+'/'+KWQ.length:'',st.drive&&st.drive.at?'드라이브 저장':''].filter(Boolean).join(' · ')||'아직 비어 있어요'));
+  c.append(el('div','kw-s',[ns.length?'사진/영상 '+ns.length+'개':'',nq?'메모 '+nq+'개':'',qn?'경험 '+qn+'/'+KWQ.length:'',st.drive&&st.drive.at?'드라이브 저장':''].filter(Boolean).join(' · ')||'아직 비어 있어요'));{const bad=driveBad(r.id);if(bad)c.append(badLine(bad))}
   if(ns.length){const g=el('div','kw-t');ns.slice(0,4).forEach((p,i)=>{const t=el('i'),im=document.createElement('img');im.loading='lazy';im.alt='';im.src=THUMB_BASE+r.id+'/'+encodeURIComponent(p.name)+'?v='+(r.updated||0);im.onerror=()=>im.remove();t.append(im);if(i===3&&ns.length>4)t.append(el('em','','+'+(ns.length-4)));g.append(t)});c.append(g)}
   c.onclick=()=>openKw(r.id);return c}
 function renderKws(v){const ks=getKws();
@@ -3827,6 +3879,18 @@ function visitKey(x){
   return Infinity}
 const sortVisit=(a,b)=>(visitKey(a)-visitKey(b))||(ddayNum(a.due)-ddayNum(b.due));
 function updTodoDot(){const d=document.getElementById('todoDot');if(!d)return;const n=todoItems().filter(x=>x.kind!=='end'&&x.due&&ddayNum(x.due)<=dueRed()).length;d.classList.toggle('on',n>0)}
+/* 오늘 가는 곳(오늘 오는 제품)만. 제자리에서 맨 위 '오늘'로 옮긴다(두 군데 보이지 않게). 없으면 '오늘' 칸도 없다. 마감이 코앞인 일은 12/04 결정대로 제자리 줄의 색으로만 알린다 */
+const isNow=x=>x.kind==='visit'&&!!x.when&&ymd(new Date(x.when))===ymd(new Date());
+function leftTxt(w){const m=Math.round((new Date(w)-Date.now())/6e4);return m<=0?'':m<60?m+'분 뒤':Math.floor(m/60)+'시간 '+(m%60?m%60+'분 ':'')+'뒤'}
+function todoBig(x){
+  const c=el('div','li td-big'),hd=el('div','tb-h'),tx=el('div','tx'),pr=x.place&&x.place.product,w=new Date(x.when);
+  const tm=!pr&&x.plan&&!x.plan.noTime?String(w.getHours()).padStart(2,'0')+':'+String(w.getMinutes()).padStart(2,'0'):'',lf=tm?leftTxt(x.when):'';
+  const nm=nameEl(x.name),t=el('div','tb-t',pr?'오늘 도착 예정':(tm||'오늘')+' 방문');if(lf)t.append(el('span','',lf));{const vt=visitTag(x.plan.id,x.place,null);if(vt)nm.append(vt)}
+  const sub=el('div','sub'),lv=x.due?dueLv(ddayNum(x.due)):'';if(lateVisit(x.plan))sub.append(el('span','due hot','마감 후 방문'));if(x.plan.platform)sub.append(pBadge(x.plan.platform));if(x.due)sub.append(el('span','td-due'+(lv==='bad'?' hot':lv==='warn'?' soon':''),dday(x.due)));
+  tx.append(nm,t,sub);hd.append(thumbEl(x.place,'th'),tx);c.append(hd);
+  const r=todoRow(x).querySelector('.td-go'),ft=el('div','tb-b'),soon=!pr&&(!tm||!!lf); // 가기 전에는 '길 안내', 갈 시각이 지나면 '다녀왔어요'가 진한 단추
+  if(!pr)ft.append(btnEl('길 안내',soon?'pri':'',e=>{e.stopPropagation();openNav(x.place)}));r.className=soon?'':'pri';ft.append(r);c.append(ft);
+  c.onclick=()=>placeSheet({plan:x.plan});return c}
 function todoRow(x){
   const hot=!!(x.due&&x.kind!=='end'&&dueLv(ddayNum(x.due))==='bad');
   const row=el('div','li td-row'+(hot?' hot':''));row.append(thumbEl(x.place,'th'));const tx=el('div','tx');const nm=nameEl(x.name);
@@ -3845,14 +3909,18 @@ function todoRow(x){
   {const pf=(x.plan&&x.plan.platform)||(x.rec&&x.rec.platform);if(pf)sub.append(pBadge(pf))}
   tx.append(nm,sub);row.append(tx);
   const lab=(x.place&&x.place.product?{visit:'받았어요',date:'받았어요',write:'이어 쓰기',post:'올렸어요',end:''}:{visit:'다녀왔어요',date:'날짜 정하기',write:'이어 쓰기',post:'올렸어요',end:''})[x.kind];
-  if(lab){const b=el('button','td-go'+(x.kind==='post'?' acc':''),lab);b.type='button';b.onclick=e=>{e.stopPropagation();
-    if(x.kind==='visit'){startFromPlan(x.plan)}
+  const bad=x.rec&&driveBad(x.rec.id);if(bad)tx.append(badLine(bad));
+  if(x.kind==='visit'&&!pr&&ymd(new Date(x.when))>ymd(now)){if(dueEl){const rr=el('div','td-r');rr.append(dueEl);row.append(rr)}} // 아직 안 간 곳에 '다녀왔어요'는 두지 않는다
+  else if(lab||bad){const b=el('button','td-go',bad?'다시 저장':lab);b.type='button';b.onclick=e=>{e.stopPropagation();
+    if(bad){if(bad.why==='full')placeSheet({rec:x.rec});else{openRecord(x.rec,true);setTimeout(saveDrive,380)}} // 가득 찬 것은 비우는 게 먼저라 기록 카드부터
+    else if(x.kind==='visit'){startFromPlan(x.plan)}
     else if(x.kind==='date'){if(x.place&&x.place.product){startFromPlan(x.plan)}else openPlanSheet(x.place)}
     else if(x.kind==='write')openRecord(x.rec,false);
     else if(x.kind==='post')postSheet(x.rec)};const rr=el('div','td-r');rr.append(b);if(dueEl)rr.append(dueEl);row.append(rr)}
   row.onclick=()=>x.plan?placeSheet({plan:x.plan}):placeSheet({rec:x.rec});
   return row;
 }
+function badLine(o){const d=el('div','up-bad');d.append(el('i','','!'),'드라이브 저장 안 됨'+(o.why==='full'?' · 공간 부족':o.why==='auth'?' · 연결 끊김':''));return d}
 let TODO_END=false,TODO_F='';
 function renderTodo(){
   const v=$('#viewTodo');v.innerHTML='';const all=todoItems();
@@ -3869,7 +3937,10 @@ function renderTodo(){
       b.onclick=()=>{TODO_F=TODO_F===k?'':k;renderTodo()};
       if(i)bar.append(el('i','','›'));bar.append(b)});
     if(act.length)v.append(bar)}
-  const sec=(t,kind)=>{if(TODO_F&&TODO_F!==kind)return;const xs=all.filter(x=>x.kind===kind).sort(sortVisit);if(!xs.length)return;v.append(el('div','sub-h',t+' '+xs.length));xs.forEach(x=>v.append(todoRow(x)))};
+  const nows=TODO_F?[]:act.filter(isNow).sort(sortVisit);
+  if(nows.length){v.append(el('div','sub-h','오늘'));nows.forEach((x,i)=>v.append(i?todoRow(x):todoBig(x)))}
+  const sec=(t,kind)=>{if(TODO_F&&TODO_F!==kind)return;const xs=all.filter(x=>x.kind===kind&&!nows.includes(x)).sort(sortVisit);if(!xs.length)return;v.append(el('div','sub-h',t)); // 몇 개인지는 위 숫자 칸에만
+xs.forEach(x=>v.append(todoRow(x)))};
   sec('블로그 올리기','post');sec('기록 쓰기','write');sec(hp?'방문하기 · 받기':'방문하기','visit');sec(hp?'날짜 정하기 · 배송 대기':'날짜 정하기','date');
   if(TODO_F){const a=el('button','td-all','전체 보기');a.type='button';a.onclick=()=>{TODO_F='';renderTodo()};v.append(a)}
   const ends=TODO_F?[]:all.filter(x=>x.kind==='end');
@@ -3993,7 +4064,7 @@ function renderMe(){
   const dOn=driveLinked();
   const rpg=el('div','set-g');rpg.append(el('div','set-h','내 기록'),reportBox());
   v.append(hero,yr,rpg,
-    group('글쓰기 설정',[row('내 블로그',getBlogs().length?getBlogs().map(x=>x.name).join(', '):'하나만 써요',()=>blogSheet()),row('체험단 플랫폼',dots,()=>platformSheet()),row('프롬프트',getSettings().promptTpl?'내 문구':'기본 문구',()=>promptSheet()),row('자주 가는 조합',gsN.length?gsN.slice(0,2).map(g=>g.name||groupName(g.with)).join(', ')+(gsN.length>2?' 외 '+(gsN.length-2):''):'저장해 두기',()=>profileSheet()),row('알림','다녀온 뒤 '+st.remindH+'시간 · 마감 '+(st.dueOff?'끔':'3일·1일 전'),()=>remindSheet()),row('마감 색','빨강 '+ddLab(dueRed())+' · 노랑 '+ddLab(dueYel()),()=>dueColorSheet())]),
+    group('글쓰기 설정',[row('내 블로그',getBlogs().length?getBlogs().map(x=>x.name).join(', '):'하나만 써요',()=>blogSheet()),row('체험단 플랫폼',dots,()=>platformSheet()),row('프롬프트',getSettings().promptTpl?'내 문구':'기본 문구',()=>promptSheet()),row('자주 가는 조합',gsN.length?gsN.slice(0,2).map(g=>g.name||groupName(g.with)).join(', ')+(gsN.length>2?' 외 '+(gsN.length-2):''):'저장해 두기',()=>profileSheet()),row('알림','다녀온 뒤 '+st.remindH+'시간 · 마감 '+(st.dueOff?'끔':'3일·1일 전'),()=>remindSheet()),row('길 안내 앱',navPick()?NAVS[navPick()][0]:'처음 누를 때 골라요',()=>navSheet()),row('마감 색','빨강 '+ddLab(dueRed())+' · 노랑 '+ddLab(dueYel()),()=>dueColorSheet())]),
     canDrive()?group('저장·공유',[row('구글 드라이브',dOn?'연결됨':'연결 안 됨',()=>driveSheet(),{cls:dOn?'on':''}),dOn?row('전체 동기화','바뀐 것·빠진 사진/영상 맞추기',()=>syncAll()):null,dOn&&wifiSetOk()?row('와이파이에서만 올리기',getSettings().wifiOnly?'켬':'끔',()=>wifiSheet(),{cls:getSettings().wifiOnly?'on':''}):null,dOn&&freeOk()?row('저장 공간 정리','드라이브에 저장된 사진/영상 비우기',()=>storageSheet()):null,shareOk()?row('기록 공유',shareState(),()=>shareSheet()):null,dOn?row('백업·복원',lastBackup()?new Date(lastBackup()).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})+' 백업':'백업 전',()=>backupSheet()):null]):'',
     group('정보',[row('사용법','',()=>document.body.classList.add('sheet')),row('의견 보내기','',()=>feedback()),row('디스코드 커뮤니티','사용법·문의',()=>openCommunity()),IS_APP?row('앱 평가하기','',()=>rateApp()):null,row('개인정보처리방침','',()=>privacySheet()),ver?row('버전',ver,null,{noChev:true,cls:'static'}):null]),
     group('',[row('모든 데이터 지우기','',()=>deleteAllSheet(),{cls:'danger'})])
@@ -4085,7 +4156,7 @@ function driveSheet(){openAct(b=>{
   const on=driveLinked();
   if(on)b.append(...hInfo('구글 드라이브',(getBlogs().length?'후기씨앗 / 블로그 / 년 월 / 일 가게이름':'후기씨앗 / 년 월 / 일 가게이름')+' 폴더에 기록 글, 사진/영상, 가이드가 저장돼요'));else b.append(el('h3','','구글 드라이브'),el('div','e-tip','연결하면 가게별 폴더에 기록 글과 사진/영상을 저장할 수 있어요'));
   const db=el('button','e-btn'+(on?'':' primary'),on?'연결 해제':'구글 드라이브 연결');db.type='button';
-  db.onclick=()=>{closeAct();if(on){ChdNative.driveUnlink();toast('연결을 해제했어요');renderMe()}else ChdNative.driveConnect()};
+  db.onclick=()=>{closeAct();if(on){ChdNative.driveUnlink();localStorage.removeItem('chd-upbad');toast('연결을 해제했어요');renderMe()}else ChdNative.driveConnect()};
   b.append(db);
 })}
 
@@ -4259,6 +4330,7 @@ function recRow(r){
   tx.append(nameEl(r.name),el('div','sub',[recDate(r),recStatus(r)].filter(Boolean).join(' · ')));
   {const vt=visitTag(r.id,r.place,visDay(r));if(vt)tx.querySelector('.nm').append(vt)}
   const done=r.sent||r.done;if(done&&getFav().has(String(r.id))){const f=el('span','fav');f.innerHTML=ICO_HEART;tx.querySelector('.nm').append(f)}
+  {const bad=driveBad(r.id);if(bad)tx.append(badLine(bad))}
   row.append(thumbEl(r.place,'th'),tx);
   row.onclick=()=>placeSheet({rec:r}); /* 두 번 톡 하트는 뺐다: 한 번 눌러도 0.24초 기다리게 만들던 숨은 동작. 하트는 기록 카드에서 누른다 */
   return swipeRow(row,[['사진/영상','',()=>{usePhotoKey(r.place.id);loadPhotos();pickPhotos()}],['메모','acc',()=>voiceMemo(r.place)]]);
@@ -4298,11 +4370,29 @@ function expSummary(st,id){
   return L;
 }
 function avgRate(st){const v=Object.values((st&&st.rate)||{}).map(r=>r&&(r.p||r.s*2)).filter(Boolean);return v.length?(v.reduce((a,b)=>a+b,0)/v.length/2).toFixed(1).replace('.0',''):''}
-function openMap(place){
-  const q=[place.name,(place.roadAddress||place.address||'').split(' ').slice(0,3).join(' ')].filter(Boolean).join(' ');
-  const u=place.lat?('nmap://place?lat='+place.lat+'&lng='+place.lng+'&name='+encodeURIComponent(place.name)+'&appname=com.portpapa.hugissiat'):('nmap://search?query='+encodeURIComponent(q)+'&appname=com.portpapa.hugissiat');
-  if(IS_APP)location.href=u;else window.open('https://map.naver.com/p/search/'+encodeURIComponent(q),'_blank');
-}
+function outUrl(u){location.href=u}
+const mapQ=p=>[p.name,(p.roadAddress||p.address||'').split(' ').slice(0,3).join(' ')].filter(Boolean).join(' ');
+function openMap(place){const q=encodeURIComponent(mapQ(place)),me='&appname=com.portpapa.hugissiat';
+  if(!IS_APP){window.open('https://map.naver.com/p/search/'+q,'_blank');return}
+  outUrl(place.lat?'nmap://place?lat='+place.lat+'&lng='+place.lng+'&name='+encodeURIComponent(place.name)+me:'nmap://search?query='+q+me)}
+/* 길 안내: 고른 내비 앱을 목적지까지 넣어 바로 연다. 처음 한 번만 고르고(chd-nav) 설정에서 바꾼다. 좌표가 없는 곳(직접 입력)은 그 앱에서 이름으로 찾는다.
+   주소 규칙은 네이버 지도와 카카오맵은 공식 문서, 티맵은 공개된 문서가 없어 널리 쓰는 모양. nmap의 name은 네이버 지도가 없는 폰에서 앱이 웹 지도를 열 때 쓴다 */
+const NAVS={naver:['네이버 지도','com.nhn.android.nmap','#03C75A'],tmap:['티맵','com.skt.tmap.ku','#2D6BFF'],kakao:['카카오맵','net.daum.android.map','#F7D600']};
+const navPick=()=>{const v=localStorage.getItem('chd-nav')||'';return Object.hasOwn(NAVS,v)?v:''};
+function navUrl(k,p){const n=encodeURIComponent(p.name||''),q=encodeURIComponent(mapQ(p)),me='&appname=com.portpapa.hugissiat';
+  return p.lat&&p.lng?{naver:'nmap://navigation?dlat='+p.lat+'&dlng='+p.lng+'&dname='+n+'&name='+n+me,tmap:'tmap://route?goalname='+n+'&goalx='+p.lng+'&goaly='+p.lat,kakao:'kakaomap://route?ep='+p.lat+','+p.lng+'&by=car'}[k]
+    :{naver:'nmap://search?query='+q+me,tmap:'tmap://search?name='+n,kakao:'kakaomap://search?q='+q}[k]}
+function openNav(place){if(!IS_APP){openMap(place);return}const k=navPick();if(k)goNav(k,place);else navSheet(place)}
+/* 그 앱이 폰에 없으면 아무 일도 안 일어난다: 2초를 기다려도 우리 화면이 그대로면 안 열린 것으로 보고 알린다 */
+let NAV_T=0;
+function goNav(k,place){const t=NAV_T=Date.now();let left=false;const off=()=>{left=true};window.addEventListener('blur',off);document.addEventListener('visibilitychange',off);
+  outUrl(navUrl(k,place));
+  setTimeout(()=>{window.removeEventListener('blur',off);document.removeEventListener('visibilitychange',off);if(!left&&!document.hidden&&NAV_T===t)navMissing(k,place)},2000)}
+function navRows(b,rows){const bx=el('div','set-box');rows.forEach(([l,fn,c,v])=>{const r=btnEl('','set-row',fn);if(c){const d=el('i','pdot');d.style.background=c;r.append(d)}r.append(el('span','set-l',l));if(v)r.append(el('span','set-v',v));bx.append(r)});b.append(bx)}
+function navSheet(place){const cur=navPick();openAct(b=>{b.append(el('h3','','어떤 앱으로 안내할까요?'));if(place)b.append(el('p','nv-s','한 번 고르면 다음부터 바로 열려요'));
+  navRows(b,Object.entries(NAVS).map(([k,[l,,c]])=>[l,()=>{try{localStorage.setItem('chd-nav',k)}catch(e){}closeAct();if(place)goNav(k,place);else{renderMe();toast(l+' 앱으로 안내할게요')}},c,!place&&k===cur?'쓰는 중':'']))})}
+function navMissing(k,place){const [l,pkg]=NAVS[k];openAct(b=>{b.append(el('h3','',l+' 앱이 안 열렸어요'));
+  navRows(b,[[l+' 설치하기',()=>{closeAct();outUrl('market://details?id='+pkg)}],['다른 앱 고르기',()=>navSheet(place)]])})}
 /* 평가를 표로: 항목 이름 · 별 다섯 개(반 별까지 색칠) · 점수가 한 줄에 같은 위치로 정렬된다 */
 function rateTable(rate){const rows=Object.entries(rate||{}).map(([k,r])=>[k,r,r&&(r.p||(r.s?r.s*2:0))]).filter(x=>x[2]);if(!rows.length)return null;
   const t=el('div','rtab');rows.forEach(([k,r,p])=>{const row=el('div','rtab-r');const sv=el('span','rs');
@@ -4318,7 +4408,7 @@ let CARD_REC='';
 function refreshCard(rid){try{if(isKwP(PLACE)&&kwOn()&&(!rid||curRid()===String(rid))){kwSheet(true);return}if(!rid||CARD_REC!==String(rid)||!document.body.classList.contains('act')||!$('#actBody').classList.contains('rc'))return;const nr=getRecords().find(x=>String(x.id)===String(rid));if(!nr)return;const y=$('#act').scrollTop;placeSheet({rec:nr});$('#act').scrollTop=y}catch(e){}}
 function recCard(b,rec,place,st){
   st=st||{};const f=st.f||{},id=String(rec.id),d0=st.drive||{},saved=!!d0.at,busy=!!UPQ[id];CARD_REC=id;
-  b.classList.add('rc');
+  b.classList.add('rc');const bad=driveBad(id);
   let J=null;try{J=jobFor(id,true)}catch(e){}
   const synced=!!(J&&J.synced),up=PHOTOS.filter(p=>(st.upPh||[]).includes(p.name)).length,qm=getQM(id);
   const md=(J&&J.job&&J.job.md)||'';
@@ -4327,10 +4417,11 @@ function recCard(b,rec,place,st){
   {const mt=el('div','rc-meta');const vd=f.visitDate?recDate({visitDate:f.visitDate})+(place.product?' 받음':' 방문'):'';if(vd)mt.append(el('span','',vd));if(f.platform)mt.append(pBadge(f.platform));
     const mo=[+f.value?'협찬 '+won(+f.value):'',+f.fee?'원고료 '+won(+f.fee):''].filter(Boolean).join(' + ');if(mo)mt.append(el('span','won',mo));if(mt.childNodes.length)b.append(mt)}
   /* 상태 세 칸 */
-  const sg=el('div','rc-st');const S3=(cls,t,sub,fn)=>{const x=el('button',cls);x.type='button';const h=el('b');h.append(el('i','',cls==='ok'?'✓':cls==='wait'?'!':''),t);x.append(h,el('span','',sub));if(fn)x.onclick=fn;else x.disabled=true;sg.append(x)};
+  const sg=el('div','rc-st');const S3=(cls,t,sub,fn)=>{const x=el('button',cls);x.type='button';const h=el('b');h.append(el('i','',cls==='ok'?'✓':cls==='wait'||cls==='bad'?'!':''),t);x.append(h,el('span','',sub));if(fn)x.onclick=fn;else x.disabled=true;sg.append(x)};
   S3('ok','기록',['사진 '+PHOTOS.length,qm.length?'메모 '+qm.length:''].filter(Boolean).join(' · '),null);
   if(canDrive()){const dd=saved?new Date(d0.at):null,dl=dd?(dd.getMonth()+1)+'/'+dd.getDate():'';
     if(busy)S3('','드라이브','저장하는 중이에요',null);
+    else if(bad)S3('bad','드라이브','저장 안 됐어요',()=>{closeAct();openRecord(rec,true);setTimeout(saveDrive,380)});
     else if(!saved)S3('wait','드라이브','아직 저장 전이에요',()=>{closeAct();openRecord(rec,true);setTimeout(saveDrive,380)});
     else if(!synced)S3('wait','드라이브','바뀐 내용 있어요',()=>{closeAct();openRecord(rec,true);setTimeout(saveDrive,380)});
     else S3('ok','드라이브',dl+' 저장'+(PHOTOS.length?' · '+up+'/'+PHOTOS.length:''),null)}
@@ -4344,6 +4435,10 @@ function recCard(b,rec,place,st){
   else if(saved&&synced){const pb=el('button','e-btn primary');pb.type='button';pb.textContent='프롬프트 복사';pb.onclick=()=>copyPrompt(id);mn.append(pb);
     if(d0.url){const op=el('button','e-btn rc-open');op.type='button';op.append(svgIcon(),'드라이브 폴더');op.onclick=()=>{location.href=d0.url};mn.append(op)}
     b.append(mn,el('div','e-tip rc-pt','“'+writerPrompt(id)+'”'))}
+  else if(bad){const w=bad.why,bx=el('div','rc-bad');bx.append(el('b','',w==='full'?'구글 드라이브가 가득 찼어요':w==='auth'?'구글 연결이 끊겼어요':'드라이브에 저장하지 못했어요'),
+      el('p','',(w==='full'?'드라이브를 비운 뒤 다시 저장해 주세요. ':w==='auth'?'다시 저장을 누르면 연결부터 해요. ':bad.msg&&!/^드라이브에 저장하지 못했어요/.test(bad.msg)?bad.msg.replace(/[.\s]+$/,'')+'. ':'')+'기록과 사진은 이 폰에 그대로 있어요.'));b.append(bx);
+    if(w==='full')mn.append(btnEl('드라이브 비우기','e-btn rc-open',()=>outUrl('https://one.google.com/storage/management')));
+    const dv=el('button','e-btn drive primary');dv.type='button';dv.append(svgIcon(),el('span','lbl','다시 저장'));dv.onclick=()=>{closeAct();openRecord(rec,true);setTimeout(saveDrive,380)};mn.append(dv);b.append(mn)}
   else{const dv=el('button','e-btn drive primary');dv.type='button';dv.append(svgIcon(),el('span','lbl',saved?'바뀐 내용 드라이브에 저장':driveLinked()?'드라이브에 저장':'드라이브 연결하고 저장'));dv.onclick=()=>{closeAct();openRecord(rec,true);setTimeout(saveDrive,380)};mn.append(dv);b.append(mn)}
   /* 내 경험 */
   {let ex=md;const i=ex.indexOf('## 내 경험'),j=ex.indexOf('\n## 업체 정보');if(i>=0)ex=ex.slice(i,j<0?undefined:j);
@@ -4394,7 +4489,7 @@ function placeSheet(o){
       A('pen','수정',()=>{closeAct();openRecord(rec,false);setTimeout(()=>goStep(0),300)})}
     else if(place.product){A('mic',rec?'사용 일지':'지금 메모',()=>voiceMemo(place),true);A('cam','사진/영상',()=>{closeAct();pickPhotos()});A('map','상품 페이지',()=>{if(place.placeUrl)location.href=place.placeUrl});
       if(rec)A('pen','이어서 쓰기',()=>{closeAct();openRecord(rec,false)});else A('pen','받았어요',()=>{closeAct();startFromPlan(plan)})}
-    else{A('mic','지금 메모',()=>voiceMemo(place),true);A('cam','사진/영상',()=>{closeAct();pickPhotos()});A('map','지도',()=>openMap(place));
+    else{A('mic','지금 메모',()=>voiceMemo(place),true);A('cam','사진/영상',()=>{closeAct();pickPhotos()});A('map','길 안내',()=>openNav(place));
       if(rec)A('pen','이어서 쓰기',()=>{closeAct();openRecord(rec,false)});else if(place.phone)A('tel','전화',()=>{location.href='tel:'+place.phone.replace(/[^0-9+]/g,'')});else A('pen','기록 시작',()=>{closeAct();startFromPlan(plan)})}
     b.append(acts);
     if(plan){const bx=el('div','ps-box');const hd=el('div','ps-bh');hd.append(place.product?'받는 날 · 마감':'내 일정');const ed=el('button','','수정');ed.type='button';hd.append(ed);bx.append(hd);
@@ -4404,7 +4499,7 @@ function placeSheet(o){
     if(rec){const f=(st&&st.f)||{},ct=campText(f,place.id);const bx=el('div','ps-box');const hd=el('div','ps-bh');hd.append('캠페인 정보');const ed=el('button','',ct?'수정':'추가');ed.type='button';hd.append(ed);bx.append(hd);
       const r=el('div','ps-row');if(ct){if(f.platform)r.append(pBadge(f.platform));r.append(el('span','',ct.replace(f.platform?f.platform+(ct===f.platform?'':' · '):'','')))}else r.append(el('span','','플랫폼 · 마감일 · 협찬 금액 · 가이드'));bx.append(r);
       bx.onclick=()=>campSheet(()=>{renderView();const nr=getRecords().find(x=>String(x.id)===String(rec.id));if(nr)placeSheet({rec:nr})},rec.id,place.name);b.append(bx)}
-    if(rec&&!done){const bx=el('div','ps-box');bx.append(el('div','ps-bh','쓰는 중'));const r=el('div','ps-row');r.append('질문 '+((st&&st.step)||0)+'개 답했어요');bx.append(r);b.append(bx)}
+    if(rec&&!done){const bx=el('div','ps-box');bx.append(el('div','ps-bh','쓰는 중'));const r=el('div','ps-row');r.append('질문 '+stepsDone(st)+'개 답했어요');bx.append(r);b.append(bx)}
     if(done){const L=expSummary(st,place.id);if(L.length){const bx=el('div','ps-box');bx.append(el('div','ps-bh','내 경험 요약'));const t=el('div','ps-sum');L.forEach((l,i)=>{if(i)t.append(document.createElement('br'));t.append(l)});bx.append(t);
       bx.onclick=()=>{closeAct();viewRecord(rec)};b.append(bx)}}
     if(done){const pb=el('div','ps-box ps-post'+(rec.posted?' on':''));pb.append(el('div','ps-bh',rec.posted?'블로그 발행 완료':'블로그에 올렸나요?'));const r2=el('div','ps-row');r2.append(rec.posted?'끝으로 옮겼어요':'올렸으면 눌러서 끝내기');pb.append(r2);pb.onclick=()=>postSheet(rec);b.append(pb)}
@@ -4414,7 +4509,7 @@ function placeSheet(o){
       if(np){const g=el('div','ps-th');PHOTOS.slice(0,5).forEach((p,i)=>{const im=document.createElement('img');im.src=p.thumb;im.alt='';im.onclick=e=>{e.stopPropagation();lightbox(i)};g.append(im)});bx.append(g)}
       if(nq&&!done)bx.onclick=()=>openQuickMemo(place);b.append(bx)}
     const ad=place.product?'':(place.roadAddress||place.address);
-    if(ad){const a=el('button','ps-addr');a.type='button';a.append(ad,el('span','',' · 복사'));a.onclick=()=>{if(IS_APP&&ChdNative.copyText)ChdNative.copyText(ad);else navigator.clipboard&&navigator.clipboard.writeText(ad);toast('주소를 복사했어요')};b.append(a)}
+    if(ad){const a=el('div','ps-adr');a.append(el('span','',ad),btnEl('지도','',()=>openMap(place)),btnEl('복사','',()=>{if(IS_APP&&ChdNative.copyText)ChdNative.copyText(ad);else navigator.clipboard&&navigator.clipboard.writeText(ad);toast('주소를 복사했어요')}));b.append(a)}
     if(done&&st&&st.drive){const fd=st.f||{};const d=(fd.visitDate||'').split('-');if(d.length===3)b.append(el('div','ps-addr','드라이브: 후기씨앗 / '+(+d[0])+'년 '+(+d[1])+'월 / '+d[2]+' '+place.name))}
     if(plan){const go=el('button','e-btn primary ps-cta',place.product?'받았어요':'다녀왔어요');go.type='button';go.onclick=()=>{closeAct();startFromPlan(plan)};b.append(go)}
     if(!plan){const dz=el('div','danger-link');dz.append(btnEl('기록 삭제','',async()=>{if(delWait(rec.id)||!(await askConfirm(place.name+' 기록을 지울까요?','삭제',true,DEL_NOTE)))return;closeAct();localStorage.removeItem('chd-qm-'+rec.id);deleteRecord(rec.id);renderView();toast('지웠어요')}));b.append(dz)}   // 갈 곳에서 빼기는 '수정'(일정 고치기) 안에 있다
@@ -4878,7 +4973,7 @@ function openMdView(){openAct(b=>{
 /* ---------- 백업·복원 ---------- */
 const DEV_MAIL='hello@hugissiat.com';
 const STORE_URL='https://play.google.com/store/apps/details?id=com.portpapa.hugissiat';
-function backupData(){const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('chd-')&&k!=='chd-clip-used'&&k!=='chd-link-used')d[k]=localStorage.getItem(k)}return JSON.stringify({v:1,at:Date.now(),data:d})}
+function backupData(){const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('chd-')&&k!=='chd-clip-used'&&k!=='chd-link-used'&&k!=='chd-upbad')d[k]=localStorage.getItem(k)}return JSON.stringify({v:1,at:Date.now(),data:d})}
 const lastBackup=()=>Number(localStorage.getItem('chd-backup-at')||0);
 function runBackup(silent){if(!(IS_APP&&ChdNative.driveBackup))return;if(!silent)dpShow('backup');ChdNative.driveBackup(backupData(),!!silent)}
 window.chdBackup=s=>{let o={};try{o=JSON.parse(s)}catch(e){}
@@ -4986,7 +5081,7 @@ async function boot(){
   if(PLACE&&h)try{localStorage.setItem(LAST_KEY,JSON.stringify(PLACE))}catch(e){}
   KEY='chd-memo-v2'+(PLACE?'-'+PLACE.id:'');
   S=load()||init();
-  if(!PLACE){S.step=0;S.mode='easy'}
+  if(!PLACE){S.step=0;S.mode='easy'}else moveOld();
   if(PLACE)usePhotoKey(PLACE.id);
   loadPhotos();
   if(PLACE)$('#btnSample').remove();
