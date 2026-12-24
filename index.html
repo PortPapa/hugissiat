@@ -2432,6 +2432,8 @@ function sheetHead(title,acts,sub){const h=el('div','sh'),r=el('div','sh-1');r.a
 /* 공유로 받아 둔 사진: INC_N=아직 넣을 곳을 안 고른 장수, INC_UP=고르는 창이 지금 떠 있음, INC_KEEP=그 창을 여는 중 */
 let INC_N=0,INC_UP=false,INC_KEEP=false;
 function openAct(build){if(INC_N&&!INC_KEEP)INC_UP=false;const b=$('#actBody');b.innerHTML='';b.className='';delete b.dataset.fetch;build(b);document.body.classList.add('act');$('#act').scrollTop=0;if(IMP)impPaint()}
+/* 조금 뒤에 여는 창: 그사이 다른 창이나 확인 창이 떠 있으면 닫힐 때까지 기다린다(보던 창을 덮지 않게) */
+const openLater=(fn,ms)=>{const go=()=>{if(CFM||document.body.classList.contains('act'))setTimeout(go,500);else fn()};setTimeout(go,ms)};
 function closeAct(){const inc=INC_N&&INC_UP;document.body.classList.remove('act');PHOTO_SHEET=false;PSEL=null;$('#actBody').classList.remove('rv','psh');if(VOICE)voiceStop();if(S&&inFlow()&&S.mode==='easy'&&document.querySelector('#easy .e-q'))renderEasyKeep();kwLeave();if(IMP)impPaint();
   if(inc)incDrop(true);            // 사진 넣을 곳을 고르지 않고 닫았다 → 받은 사진은 넣지 않는다(갤러리 원본은 그대로)
   else if(INC_N)setTimeout(incReshow,400)}   // 다른 창에 가려져 있었으면 그 창이 닫힌 뒤 다시 묻는다
@@ -2799,7 +2801,7 @@ function applyPlace(d){
   const sb=document.querySelector('#btnSample');if(sb)sb.remove();
   closeAct();
   setMode('easy');syncWidget();
-  if(PENDING_ATTACH||(isNewRec&&getQM('_inbox').length)){const P0=PLACE;setTimeout(()=>attachPrompt(P0),700)}
+  {const P0=PLACE;if(PENDING_ATTACH)setTimeout(()=>attachPrompt(P0),700);else if(isNewRec&&getQM('_inbox').length)openLater(()=>{if(!PENDING_ATTACH&&(recState(P0.id)||PLACE&&PLACE.id===P0.id))attachPrompt(P0)},700)}
 }
 /* 한 번 쓴 링크: 가게(제품) 창까지 연 링크를 적어 둔다(최근 30개). 클립보드에 그대로 남아 있어도 + 버튼이나 자동 읽기로 또 열지 않는다. 공유로 보내거나 직접 붙여 넣으면 언제나 연다 */
 const linkIn=t=>{t=String(t||'');const m=t.match(PROD_RE)||t.match(/https?:\/\/naver\.me\/[\w-]+/)||t.match(/https?:\/\/[^\s]+/);return m?m[0]:''};
@@ -4916,12 +4918,12 @@ function openCommunity(){if(IS_APP)location.href=COMMUNITY_URL;else window.open(
 function rateApp(){location.href=IS_APP?'market://details?id=com.portpapa.hugissiat':STORE_URL}
 async function privacySheet(){let html='';try{const r=await fetch('privacy.html?'+Date.now());const t=await r.text();const m=t.match(/<main[^>]*>([\s\S]*?)<\/main>/);html=m?m[1]:''}catch(e){}
   openAct(b=>{const v=el('div','md-view pv');v.innerHTML=html||'<p>인터넷에 연결되면 볼 수 있어요.</p>';b.append(v)})}
-/* 완성 3번째쯤에 한 번 별점 부탁 */
-function maybeAskRate(){if(!IS_APP||localStorage.getItem('chd-rate-asked'))return;const n=getRecords().filter(r=>r.sent||r.done).length;if(n<3)return;localStorage.setItem('chd-rate-asked','1');
-  setTimeout(()=>openAct(b=>{b.append(el('h3','','후기씨앗, 쓸 만한가요?'),el('div','e-tip','별점 하나가 큰 힘이 돼요.'));const row=el('div','done-row');const y=el('button','e-btn primary','별점 남기기');y.type='button';y.onclick=()=>{closeAct();rateApp()};const n2=el('button','e-btn','나중에');n2.type='button';n2.onclick=closeAct;row.append(y,n2);b.append(row)}),1200)}
+/* 완성 3번째쯤에 한 번 별점 부탁. 그사이 다른 창을 열었거나 화면을 떠났으면 덮지 않고, 다음에 완성했을 때 묻는다 */
+function maybeAskRate(){const asked=()=>localStorage.getItem('chd-rate-asked');if(!IS_APP||asked())return;const n=getRecords().filter(r=>r.sent||r.done).length;if(n<3)return;
+  setTimeout(()=>{if(asked()||CFM||!inFlow()||document.body.classList.contains('act'))return;localStorage.setItem('chd-rate-asked','1');openAct(b=>{b.append(el('h3','','후기씨앗, 쓸 만한가요?'),el('div','e-tip','별점 하나가 큰 힘이 돼요.'));const row=el('div','done-row');const y=el('button','e-btn primary','별점 남기기');y.type='button';y.onclick=()=>{closeAct();rateApp()};const n2=el('button','e-btn','나중에');n2.type='button';n2.onclick=closeAct;row.append(y,n2);b.append(row)})},1200)}
 /* ---------- 지난번 멈춤 보고 ---------- */
 function checkCrash(){if(!(IS_APP&&ChdNative.lastCrash))return;let c='';try{c=ChdNative.lastCrash()}catch(e){}if(!c)return;
-  setTimeout(()=>openAct(b=>{b.append(el('h3','','지난번에 앱이 멈췄어요'),el('div','e-tip','오류 내용을 보내주시면 고칠게요. 개인 기록은 들어가지 않아요.'));
+  openLater(()=>openAct(b=>{b.append(el('h3','','지난번에 앱이 멈췄어요'),el('div','e-tip','오류 내용을 보내주시면 고칠게요. 개인 기록은 들어가지 않아요.'));
     const row=el('div','done-row');const y=el('button','e-btn primary','오류 보내기');y.type='button';y.onclick=()=>{closeAct();mailTo('[후기씨앗] 오류 보고','버전 '+appVer()+'\n\n'+c)};const n=el('button','e-btn','괜찮아요');n.type='button';n.onclick=closeAct;row.append(y,n);b.append(row)}),900)}
 /* 영상을 복사하지 않고 연결할 수 있는 폰: 앱 0.9.30부터, 안드로이드 13부터 */
 const linkOk=()=>{try{return IS_APP&&verGte(ChdNative.version&&ChdNative.version(),'0.9.30')&&+((navigator.userAgent.match(/Android (\d+)/)||[])[1]||0)>=13}catch(e){return false}};
