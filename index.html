@@ -545,7 +545,7 @@ i.v{background:var(--acc)}i.dn{background:#B9B3A8}i.du{background:transparent;bo
 .tour{position:fixed;inset:0;z-index:98;background:var(--bg)}.tour iframe{border:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .2s}.tour.on iframe{opacity:1}
 .tour-w{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:15px}.tour.on .tour-w{display:none}
 .tg i{position:fixed;z-index:200;background:rgba(22,24,20,.62);touch-action:none}
-.tg.see i{background:transparent}.fd{display:flex;align-items:center;gap:8px;min-height:32px;font-size:15px}.fd-i{display:inline-flex;color:var(--acc)}.fd-i svg{width:20px;height:20px}.tg-fd .fd-md{margin:8px 0 0 54px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.fd-md b{display:block;font-size:14px;margin-bottom:4px;word-break:break-all}.fd-md span{display:block;font-size:14px;line-height:1.6;color:var(--sub)}.fd-ph{margin:8px 0 0 54px;font-size:14px;color:var(--sub)}
+.tg.see i{background:transparent}.tg-sp{height:180px}body.tg-nt #toast,body.tg-nt .toast{display:none!important}.fd{display:flex;align-items:center;gap:8px;min-height:32px;font-size:15px}.fd-i{display:inline-flex;color:var(--acc)}.fd-i svg{width:20px;height:20px}.tg-fd .fd-md{margin:8px 0 0 54px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.fd-md b{display:block;font-size:14px;margin-bottom:4px;word-break:break-all}.fd-md span{display:block;font-size:14px;line-height:1.6;color:var(--sub)}.fd-ph{margin:8px 0 0 54px;font-size:14px;color:var(--sub)}
 .tg-r{position:fixed;z-index:201;border-radius:16px;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--acc);pointer-events:none;animation:tgp 1.3s ease-in-out infinite}
 @keyframes tgp{50%{box-shadow:0 0 0 3px #fff,0 0 0 11px color-mix(in srgb,var(--acc) 55%,transparent)}}
 @media (prefers-reduced-motion:reduce){.tg-r{animation:none}}
@@ -5151,14 +5151,14 @@ function tourClose(){clearTimeout(TOUR_T);if(TOUR_EL){TOUR_EL.remove();TOUR_EL=n
 /* 창 안의 연습 화면이 부른다. ready: 준비됨, end: 끝까지 함, 그 밖: 그만둠 */
 window.chdTour=k=>{if(!TOUR_EL)return;if(k==='ready'){clearTimeout(TOUR_T);TOUR_EL.classList.add('on');return}
   tourClose();if(k!=='end'){toast('내 정원의 도움말·문의에서 다시 해 볼 수 있어요');setTimeout(dockCoach,2500);return}
-  if(canDrive()&&!driveLinked()){onbCard('내 드라이브를 연결해 둘까요?','예시는 지워졌어요.\n연결해 두면 기록과 사진을 내 드라이브에 저장할 수 있어요.','구글 드라이브 연결',()=>ChdNative.driveConnect(),'나중에 할게요',()=>setTimeout(dockCoach,900),4);return}
+  if(canDrive()&&!driveLinked()){onbCard('내 드라이브를 연결해 둘까요?','예시는 지워졌어요.\n연결해 두면 기록과 사진을\n내 드라이브에 저장할 수 있어요.','구글 드라이브 연결',()=>ChdNative.driveConnect(),'나중에 할게요',()=>setTimeout(dockCoach,900),4);return}
   onbCard('이제 진짜로 해 볼까요?','예시는 지워졌어요.\n네이버 지도에서 가게 링크를 복사해 오면 돼요.','첫 캠페인 추가',()=>addFromLink(),'먼저 둘러볼게요',()=>setTimeout(dockCoach,900),4)};
 /* 연습 화면 안에서 도는 진행: 누를 곳만 밝게 두고 나머지는 막는다. at은 누를 곳, ok는 다음으로 넘어갈 때 */
 function tourRun(){
   fetchPlace=async()=>{await new Promise(r=>setTimeout(r,500));return {id:'90000001',name:'씨앗 식당',type:'restaurant',category:'한정식',roadAddress:'서울시 새싹로 12',photos:[]}};
   const q=(x,t)=>[...document.querySelectorAll(x)].find(n=>n.offsetWidth&&(!t||n.textContent.trim().startsWith(t))),act=()=>document.body.classList.contains('act'),card=()=>(easyCards()[S.step]||{}).id;
   const jump=id=>{const i=easyCards().findIndex(c=>c.id===id);if(i>=0)goStep(i)};
-  const fill=()=>{Object.assign(S.f,{oneLine:'조용히 밥 먹기 좋은 집',consMemo:'주차 자리가 좁아요',staffStory:'반찬이 비면 먼저 채워 주셨어요',price:'1인 3만원대'});['양','친절','분위기'].forEach((k,i)=>{if(!S.rate[k])S.rate[k]={p:[8,10,9][i],c:[],t:''}});save()};
+  const fill=()=>{Object.assign(S.f,{oneLine:'조용히 밥 먹기 좋은 집',consMemo:'주차 자리가 좁아요',staffStory:'반찬이 비면 먼저 채워 주셨어요',price:'1인 3만원대',visitDate:S.f.visitDate||today()});['양','친절','분위기'].forEach((k,i)=>{if(!S.rate[k])S.rate[k]={p:[8,10,9][i],c:[],t:''}});save()};
   const steps=[
     {t:'체험단에 뽑혔다면',s:'+ 를 눌러 가게를 넣어요. 눌러 보세요.',at:()=>q('#dkAdd'),ok:()=>act()&&q('.ln-go')},
     {t:'가게 링크를 넣어 뒀어요',s:'네이버 지도에서 공유하거나 복사한 링크예요. 가져오기를 눌러 보세요.',in:()=>{const i=q('.ln-w input');i.readOnly=true;i.value='https://naver.me/seed2026';i.oninput()},at:()=>q('.ln-w'),ok:()=>q('#actBody .e-btn','지금 쓰기')},
@@ -5167,24 +5167,24 @@ function tourRun(){
     {t:'별점도 눌러서',s:'맛에 별을 매겨 보세요. 옆으로 끌면 반 개씩 바뀌어요.',at:()=>q('#easy .rt-row .stars'),ok:()=>S.rate&&S.rate['맛']&&S.rate['맛'].p},
     {t:'왜 그렇게 줬는지',s:'어울리는 말을 하나 골라 보세요.',at:()=>q('#easy .rt-row.open .chips'),ok:()=>S.rate['맛']&&S.rate['맛'].c.length,out:()=>{fill();setTimeout(()=>jump('done'),350)}},
     {t:'이제 내 드라이브에 저장해요',s:'남은 질문은 예시로 채워 뒀어요. 저장 버튼을 눌러 보세요.',at:()=>q('#btnDrive'),ok:()=>act()&&q('.tg-ac')},
-    {t:'처음 한 번만 연결해요',s:'진짜로 할 때는 구글 화면이 나와요. 내 계정을 고르고 허용하면 돼요. 지금은 연습용 계정을 눌러 보세요.',at:()=>q('.tg-ac'),ok:()=>S.drive&&S.drive.at&&act()&&q('.tg-fd'),wait:true},
+    {t:'처음 한 번만 연결해요',s:'진짜로 할 때는 구글 화면이 나와요. 내 계정을 고르고 허용하면 돼요. 지금은 연습용 계정을 눌러 보세요.',at:()=>act()&&q('.tg-ac'),ok:()=>S.drive&&S.drive.at&&act()&&q('.tg-fd'),wait:true},
     {t:'가게별 폴더로 정리돼요',s:'내 구글 드라이브에 이렇게 들어가요. 누른 답은 기록 글이 됐어요.',at:()=>q('.tg-fd'),look:true,out:()=>closeAct()},
     {t:'글은 이 한 줄로 시작해요',s:'드라이브를 읽을 수 있는 AI에 붙여 넣으면 이 기록으로 글을 써요. 눌러 보세요.',at:()=>q('#easy .pr-btn'),click:true}];
   /* 연습용 드라이브: 진짜 연결도, 올리기도 하지 않는다 */
   window.tourDrive=job=>{const run=()=>{const rid=job.rid,go=(d,st)=>window.chdProgress(JSON.stringify({op:'save',rid,name:job.name,done:d,total:100,stage:st}));
       go(0,'prep');[[400,35,'md'],[800,70,'md'],[1200,100,'done']].forEach(([t,d,st])=>setTimeout(()=>go(d,st),t));
       setTimeout(()=>{window.chdDrive(JSON.stringify({ok:true,rid,name:job.name,url:'https://drive.google.com/drive/folders/tour',folder:'tour',files:{},added:0,queue:0}));setTimeout(()=>folder(job),700)},1600)};
-    dpHide();openAct(b=>{b.append(el('h3','','어느 계정에 저장할까요?'),el('div','e-tip','연습이라 진짜로 연결되지 않아요'));const c=btnEl('연습용 계정','e-btn tg-ac',()=>{window.TOUR_LINK=1;closeAct();dpShow('save',job.name);run()});b.append(c)})};
+    dpHide();openAct(b=>{b.append(el('h3','','어느 계정에 저장할까요?'),el('div','e-tip','연습이라 진짜로 연결되지 않아요'));const c=btnEl('연습용 계정','e-btn tg-ac',()=>{window.TOUR_LINK=1;closeAct();dpShow('save',job.name);run()});b.append(c,el('div','tg-sp'))})};
   const dpHide=()=>{DP.on=false;const c=$('#dprog');if(c)c.classList.remove('show')};
   const folder=job=>openAct(b=>{b.append(el('h3','','내 구글 드라이브'));const x=el('div','tg-fd');
     (job.show||job.path).forEach((p,i)=>{const w=el('div','fd');w.style.paddingLeft=i*18+'px';w.append(svgFolder(),el('span','',p));x.append(w)});
     const d=el('div','fd-md');d.append(el('b','',job.mdName));recBody().split('\n').map(t=>t.replace(/[#*>]/g,'').replace(/^\s*-\s*/,'').trim()).filter(t=>/^(맛|같이 간 사람|기억에 남는|아쉬움)/.test(t)).slice(0,4).forEach(t=>d.append(el('span','',t)));
-    x.append(d,el('div','fd-ph','사진과 영상을 넣으면 여기에 같이 저장돼요'));b.append(x)});
+    x.append(d,el('div','fd-ph','사진과 영상을 넣으면 여기에 같이 저장돼요'));b.append(x,el('div','tg-sp'))});
   const svgFolder=()=>{const e=el('i','fd-i');e.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.500 5h4.300l2 2.500h8.700A1.500 1.500 0 0 1 21 9v8.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500z"/></svg>';return e};
   const box=el('div','tg'),bl=[0,1,2,3].map(()=>el('i')),ring=el('div','tg-r'),bub=el('div','tg-b');bub.setAttribute('role','dialog');bub.setAttribute('aria-live','polite');
   bl.forEach(x=>{x.addEventListener('click',e=>{e.stopPropagation();ring.animate&&!noMotion()&&ring.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:260})})});box.append(...bl,ring,bub);document.body.append(box);
   const end=k=>{clearInterval(tm);try{parent.chdTour(k)}catch(e){}};let n=-1,miss=0,tm=0,busy=false;
-  const show=()=>{const st=steps[n];if(st.click){let done=false;const b=st.at();if(b)b.addEventListener('click',()=>{if(done)return;done=true;setTimeout(()=>end('end'),1300)})}bub.innerHTML='';const f=el('div','tg-f');f.append(el('small','',(n+1)+' / '+steps.length),st.look?btnEl(n<steps.length-1?'다음':'끝내기','go',()=>n<steps.length-1?next():end('end')):btnEl('그만하기','',()=>end('quit')));bub.append(el('b','',st.t),el('span','',st.s),f)};
+  const show=()=>{const st=steps[n];document.body.classList.toggle('tg-nt',!st.click);if(st.click){let done=false;const b=st.at();if(b)b.addEventListener('click',()=>{if(done)return;done=true;setTimeout(()=>end('end'),1300)})}bub.innerHTML='';const f=el('div','tg-f');f.append(el('small','',(n+1)+' / '+steps.length),st.look?btnEl(n<steps.length-1?'다음':'끝내기','go',()=>n<steps.length-1?next():end('end')):btnEl('그만하기','',()=>end('quit')));bub.append(el('b','',st.t),el('span','',st.s),f)};
   const place=()=>{const st=steps[n],t=!busy&&st.at(),W=innerWidth,H=innerHeight;const set=(x,l,t2,w,h)=>{x.style.left=l+'px';x.style.top=t2+'px';x.style.width=Math.max(0,w)+'px';x.style.height=Math.max(0,h)+'px'};
     box.classList.toggle('see',!busy&&!t&&!!st.wait);if(!t){ring.hidden=bub.hidden=true;set(bl[0],0,0,W,H);[1,2,3].forEach(i=>set(bl[i],0,0,0,0));return false}
     const r=t.getBoundingClientRect(),p=6,x=Math.max(4,r.left-p),y=Math.max(4,r.top-p),x2=Math.min(W-4,r.right+p),y2=Math.min(H-4,r.bottom+p,st.look?H-bub.offsetHeight-28:H);
