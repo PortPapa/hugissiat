@@ -539,7 +539,19 @@ i.v{background:var(--acc)}i.dn{background:#B9B3A8}i.du{background:transparent;bo
 .onb-art{width:120px;height:120px;color:var(--acc);margin-bottom:18px}.onb-art svg{width:100%;height:100%}
 .onb h2{font-size:24px;margin:0 0 10px;letter-spacing:-.3px}.onb p{font-size:15px;line-height:1.6;color:var(--sub);margin:0 0 26px;max-width:320px;word-break:keep-all}
 .onb-dots{display:flex;gap:6px;margin-bottom:22px}.onb-dots i{width:7px;height:7px;border-radius:999px;background:var(--line);transition:width .2s}.onb-dots i.on{width:20px;background:var(--acc)}
-.onb .e-btn{width:100%;max-width:340px}
+.onb .e-btn{width:100%;max-width:340px}.onb p{white-space:pre-line}
+.onb-sub{border:0;background:none;font:inherit;font-size:15px;color:var(--sub);padding:12px 18px;margin-top:8px;min-height:44px}
+.onb-more{border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--acc);padding:12px 16px;margin-top:4px;min-height:44px}
+.tour{position:fixed;inset:0;z-index:98;background:var(--bg)}.tour iframe{border:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .2s}.tour.on iframe{opacity:1}
+.tour-w{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:15px}.tour.on .tour-w{display:none}
+.tg i{position:fixed;z-index:200;background:rgba(22,24,20,.62);touch-action:none}
+.tg-r{position:fixed;z-index:201;border-radius:16px;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--acc);pointer-events:none;animation:tgp 1.3s ease-in-out infinite}
+@keyframes tgp{50%{box-shadow:0 0 0 3px #fff,0 0 0 11px color-mix(in srgb,var(--acc) 55%,transparent)}}
+@media (prefers-reduced-motion:reduce){.tg-r{animation:none}}
+.tg-b{position:fixed;z-index:202;left:16px;right:16px;max-width:420px;margin:0 auto;background:var(--card);color:var(--ink);border-radius:18px;padding:14px 16px 10px;box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:15px;line-height:1.55;word-break:keep-all}
+.tg-b b{display:block;font-size:17px;margin-bottom:2px}.tg-b span{color:var(--sub)}
+.tg-f{display:flex;align-items:center;justify-content:space-between;margin-top:6px;min-height:44px}.tg-f small{font-size:13px;color:var(--sub)}
+.tg-f button{border:0;background:none;font:inherit;font-size:14px;color:var(--sub);padding:10px 0 10px 16px;min-height:44px}.tg-f button.go{background:var(--acc);color:#fff;font-weight:700;border-radius:999px;padding:0 20px;min-height:40px}
 .onb-skip{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;border:0;background:none;font:inherit;font-size:14px;color:var(--sub);padding:8px}
 .md-view.pv h1{font-size:20px}.md-view.pv h2{font-size:16px;margin:16px 0 6px;color:var(--acc-ink)}
 .done-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
@@ -991,6 +1003,13 @@ window.chdMakeLink=async o=>PAGE_URL+'#'+await packData(slim(o));
 /* ---------- 링크만 넣으면 자동으로 가져오기 ---------- */
 /* 앱(ChdNative)이면 폰이 네이버를 직접 부르고, 웹이면 Cloudflare Worker를 거친다 */
 const WORKER='https://hugissiat.com/api/place?u=';
+/* 따라 하기: 진짜 화면을 창 안에 한 번 더 띄워 예시로 눌러 보게 한다. 저장소와 기기 기능이 모두 가짜라 내 기록·드라이브·알림에는 아무것도 남지 않는다 */
+const TOUR=/[?&]tour=1/.test(location.search)&&window.parent!==window;
+if(TOUR){const m=new Map(),V=(()=>{try{return parent.ChdNative.version()}catch(e){return '0.9.31'}})();
+  Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>m.has(String(k))?m.get(String(k)):null,setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}});
+  ['chd-onboard','chd-link-note','chd-rate-asked','chd-coach-dock','chd-coach-swipe'].forEach(k=>localStorage.setItem(k,'1'));
+  const fx={version:()=>V,driveLinked:()=>true,driveSave:()=>{},netOk:()=>true,getPhotos:()=>'[]',photoNames:()=>'[]',guideFiles:()=>'[]',takeStopped:()=>'[]',takePlan:()=>'',takeAction:()=>'',takeIncoming:()=>'',lastCrash:()=>'',readClipboard:()=>'',incomingPhotoCount:()=>0,photoSizes:()=>'{"total":0,"files":{},"freed":[]}'};
+  window.ChdNative=new Proxy(fx,{get:(o,k)=>k in o?o[k]:(k==='photoDates'||k==='showAd'||k==='driveStop')?undefined:()=>null,has:()=>true})}
 const IS_APP=typeof window.ChdNative!=='undefined';
 const _ncb={};let _nid=0;
 window.__chdNative=(id,res)=>{const f=_ncb[id];delete _ncb[id];f&&f(res)};
@@ -2471,7 +2490,7 @@ function skel(){const k=el('div','skel');k.setAttribute('aria-busy','true');k.se
 var _si=0;function saveInd(){const e=document.getElementById('saveInd');if(!e||!document.body.classList.contains('flow'))return;e.classList.add('on');clearTimeout(_si);_si=setTimeout(()=>e.classList.remove('on'),1600)}
 /* Coachmark: 메모 바 쓰는 법을 처음 한 번만 말풍선으로 */
 function dockCoach(){try{if(localStorage.getItem('chd-coach-dock')||!localStorage.getItem('chd-onboard'))return;const B=document.body.classList;
-  if(TAB!=='home'||inFlow()||B.contains('act')||B.contains('sheet')||document.querySelector('.coach,.onb,.cfm'))return;const d=document.querySelector('#dkPaste');if(!d||!d.offsetParent)return;
+  if(TAB!=='home'||inFlow()||B.contains('act')||B.contains('sheet')||document.querySelector('.coach,.onb,.cfm,.tour'))return;const d=document.querySelector('#dkPaste');if(!d||!d.offsetParent)return;
   const c=el('div','coach');c.setAttribute('role','dialog');c.setAttribute('aria-label','메모 바 사용법');c.append(el('b','','메모 바'),el('div','','누르면 바로 녹음돼요'));if(dockList().length>1)c.append(el('div','','위아래로 밀면 다른 캠페인으로 바뀌어요'));
   const ok=el('button','','알겠어요');ok.type='button';c.append(ok);const out=e=>{if(!c.contains(e.target))done()};
   const done=()=>{try{localStorage.setItem('chd-coach-dock','1')}catch(e){}c.remove();document.removeEventListener('pointerdown',out,true)};ok.onclick=done;document.body.append(c);setTimeout(()=>document.addEventListener('pointerdown',out,true),400)}catch(e){}}
@@ -2710,7 +2729,7 @@ function remindWrite(P){
   ChdNative.scheduleReminder(String(P.id),String(at.getTime()),P.name+' 기록, 이어서 쓸까요?','누르면 쓰던 곳부터 바로 열려요.');
 }
 function removePlan(id){setPlans(getPlans().filter(p=>String(p.id)!==String(id)));if(IS_APP&&ChdNative.cancelReminder){ChdNative.cancelReminder(String(id));ChdNative.cancelReminder(String(id)+'-due')}}
-window.chdOpenPlan=id=>{
+window.chdOpenPlan=id=>{tourClose();
   {const mm=String(id).match(/^(.+)-d\d+$/);if(mm){const r=getRecords().find(x=>String(x.id)===mm[1]);if(r&&r.place){goHome();voiceMemo(r.place)}return}}
   const p=getPlans().find(x=>String(x.id)===String(id));let place=p&&p.place;
   if(!place){try{const l=JSON.parse(localStorage.getItem(LAST_KEY)||'null');if(l&&String(l.id)===String(id))place=l}catch(e){}}
@@ -2896,7 +2915,7 @@ async function autoLink(u){
   }
   AUTO_U='';clipDone(u);toast('복사해 둔 링크로 가져올게요.');window.chdIncoming(u,to);return true;
 }
-window.chdFocus=()=>{if(!S)return;if(INC_N||document.body.classList.contains('act'))return; // 창이 떠 있을 땐 끼어들지 않는다(링크는 쓰지 않은 채로 두고 다음에 본다)
+window.chdFocus=()=>{if(!S||TOUR_EL)return;if(INC_N||document.body.classList.contains('act'))return; // 창이 떠 있을 땐 끼어들지 않는다(링크는 쓰지 않은 채로 두고 다음에 본다)
   const c=clipLink();if(c)autoLink(c)};
 /* 앱: 네이버 지도 → 공유로 들어온 텍스트. 쓰는 중이면 쓰던 기록 위에 창만 띄운다(창이 닫히면 쓰던 질문 그대로) */
 window.chdIncoming=(t,url)=>{
@@ -3236,6 +3255,7 @@ function goStep(n){WITH_RAW=false;if(REC)REC.stop();if(VOICE)voiceStop();S.step=
 /* 앱 뒤로가기: 이전 카드로. 더 뒤로 갈 곳이 없으면 false */
 /* 다른 앱에서 공유로 들어올 때: 떠 있는 확인 창·안내·크게 보기·미리보기를 걷어 낸다 (쓰던 화면은 그대로 둔다) */
 function clearOverlays(){
+  tourClose();document.querySelectorAll('.onb').forEach(x=>{x.remove();try{localStorage.setItem('chd-onboard','1')}catch(e){}});
   try{if(CFM)CFM(false)}catch(e){}
   try{const co=document.querySelector('.coach');if(co){const x=co.querySelector('button');if(x)x.click();else co.remove()}}catch(e){}
   try{if(LBX){LBX.remove();LBX=null}}catch(e){}
@@ -3245,6 +3265,7 @@ function clearOverlays(){
 window.chdBack=()=>{
   const B=document.body.classList;
   if(CFM){CFM(false);return true}
+  if(TOUR_EL){window.chdTour('quit');return true}
   {const co=document.querySelector('.coach');if(co){co.querySelector('button').click();return true}}
   if(LBX){LBX.remove();LBX=null;return true}
   if(B.contains('act')&&KWO&&isKwP(PLACE)&&!kwOn()&&!INC_UP){if(VOICE)voiceStop();kwSheet();return true} // 키워드 안의 창(사진·메모·질문)은 키워드로 돌아간다
@@ -3955,7 +3976,7 @@ function badLine(o){const d=el('div','up-bad');d.append(el('i','','!'),'드라�
 let TODO_END=false,TODO_F='';
 function renderTodo(){
   const v=$('#viewTodo');v.innerHTML='';const all=todoItems();
-  if(!getRecords().length&&!getPlans().length){const h=el('div','hello');h.innerHTML=sproutSvg(1);h.append(el('b','','첫 씨앗을 심어볼까요?'),el('div','','네이버 지도에서 가게를 공유하거나\n링크로 캠페인을 추가해 주세요'));h.lastChild.style.whiteSpace='pre-line';{const go=el('button','e-btn primary hello-go','캠페인 추가');go.type='button';go.onclick=()=>addFromLink();h.append(go)}v.append(h);return}
+  if(!getRecords().length&&!getPlans().length){const h=el('div','hello');h.innerHTML=sproutSvg(1);h.append(el('b','','첫 씨앗을 심어볼까요?'),el('div','','네이버 지도에서 가게를 공유하거나\n링크로 캠페인을 추가해 주세요'));h.lastChild.style.whiteSpace='pre-line';{const go=el('button','e-btn primary hello-go','캠페인 추가');go.type='button';go.onclick=()=>addFromLink();h.append(go,btnEl('예시로 따라 해 보기','onb-more',tourOpen))}v.append(h);return}
   const act=all.filter(x=>x.kind!=='end'),hp=all.some(x=>x.place&&x.place.product);
   /* 마감이 코앞인 일을 맨 위에 따로 올리지 않는다(같은 일이 두 군데 모양으로 보여 헷갈렸다). 제자리 줄이 빨갛게 바뀐다: todoRow의 hot */
   /* 단계별 숫자: 누르면 그 단계만 보고, 다시 누르면 전부 */
@@ -4114,7 +4135,7 @@ function renderMe(){
     group('설정',[
       setFold('글쓰기 설정','플랫폼·알림·길 안내',[row('내 블로그',getBlogs().length?getBlogs().map(x=>x.name).join(', '):'하나만 써요',()=>blogSheet()),row('체험단 플랫폼',dots,()=>platformSheet()),row('프롬프트',getSettings().promptTpl?'내 문구':'기본 문구',()=>promptSheet()),row('자주 가는 조합',gsN.length?gsN.slice(0,2).map(g=>g.name||groupName(g.with)).join(', ')+(gsN.length>2?' 외 '+(gsN.length-2):''):'저장해 두기',()=>profileSheet()),row('알림','다녀온 뒤 '+st.remindH+'시간 · 마감 '+(st.dueOff?'끔':'3일·1일 전'),()=>remindSheet()),row('길 안내 앱',navPick()?NAVS[navPick()][0]:'처음 누를 때 골라요',()=>navSheet()),row('마감 색','빨강 '+ddLab(dueRed())+' · 노랑 '+ddLab(dueYel()),()=>dueColorSheet())]),
       canDrive()?setFold('저장·공유',dOn?'드라이브 연결됨':'드라이브 연결 안 됨',[row('구글 드라이브',dOn?'연결됨':'연결 안 됨',()=>driveSheet(),{cls:dOn?'on':''}),dOn&&freeOk()?row('저장 공간 정리','폰 용량 비우기',()=>storageSheet()):null,shareOk()?row('기록 공유',shareState(),()=>shareSheet()):null,dOn?row('백업·복원',lastBackup()?new Date(lastBackup()).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})+' 백업':'백업 전',()=>backupSheet()):null],dOn):null,
-      setFold('도움말·문의','',[row('사용법','',()=>document.body.classList.add('sheet')),row('의견 보내기','',()=>feedback()),row('디스코드 커뮤니티','사용법·문의',()=>openCommunity()),IS_APP?row('앱 평가하기','',()=>rateApp()):null]),
+      setFold('도움말·문의','',[row('따라 해 보기','예시로 1분',()=>tourOpen()),row('사용설명서','hugissiat.com',()=>openGuide()),row('사용법 요약','',()=>document.body.classList.add('sheet')),row('의견 보내기','',()=>feedback()),row('디스코드 커뮤니티','사용법·문의',()=>openCommunity()),IS_APP?row('앱 평가하기','',()=>rateApp()):null]),
       row('앱 정보',ver,()=>appInfoSheet())])
   );
 }
@@ -4250,7 +4271,7 @@ function syncWidget(){
 /* 위젯·알림에서 들어온 동작 */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncWidget();pullWebInbox();setTimeout(resumeUploads,1500);setTimeout(syncDue,2000)}});
 setTimeout(pullWebInbox,2500);setTimeout(wifiPush,1000);setTimeout(resumeUploads,6000);
-window.chdAction=a=>{
+window.chdAction=a=>{tourClose();
   a=String(a||'');const k=a.split(':')[0],id=a.slice(k.length+1);
   if(k==='memo'){const p=id&&getPlans().find(x=>String(x.id)===id);if(p)voiceMemo(p.place);else quickVoice()}
   else if(k==='plan')window.chdOpenPlan(id);
@@ -4977,7 +4998,7 @@ function storageSheet(scope){scope=scope||'posted';openAct(b=>{
 /* ---------- 새 화면 버전: 한가할 때(홈, 열린 창 없음) 다시 그린다 ---------- */
 let NEWVER=false;
 window.chdNewVersion=()=>{NEWVER=true;tryNewVer()};
-function tryNewVer(){if(!NEWVER)return;if(document.body.classList.contains('act')||document.body.classList.contains('sheet')||inFlow()||Object.keys(UPQ).length||TAB!=='home')return;NEWVER=false;location.reload()}
+function tryNewVer(){if(!NEWVER)return;if(TOUR_EL||document.querySelector('.onb')||document.body.classList.contains('act')||document.body.classList.contains('sheet')||inFlow()||Object.keys(UPQ).length||TAB!=='home')return;NEWVER=false;location.reload()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&NEWVER&&!Object.keys(UPQ).length)setTimeout(()=>{if(document.hidden&&NEWVER){NEWVER=false;location.reload()}},1500)});
 /* 사진 크게 보기: 좌우로 넘기기, 누르면 닫기 */
 function lightbox(i){
@@ -5068,6 +5089,7 @@ function mailTo(subject,body,err){tryOut('mailto:'+DEV_MAIL+'?subject='+encodeUR
   navRows(b,[['메일 주소 복사',()=>copyTxt(DEV_MAIL,'메일 주소를 복사했어요'),'',DEV_MAIL],...(err?[['오류 내용 복사',()=>copyTxt(body,'오류 내용을 복사했어요')]]:[]),['디스코드에 남기기',()=>{closeAct();openCommunity()}]])}))}
 function feedback(){const e=errLog();mailTo('[후기씨앗] 의견','여기에 의견을 적어주세요.\n\n\n----\n버전 '+appVer()+' / '+navigator.userAgent.replace(/.*Android/,'Android').slice(0,60)+(e.length?'\n최근 오류:\n'+e.join('\n'):''))}
 const COMMUNITY_URL='https://discord.gg/dKZhZNbCp4';
+function openGuide(){const u='https://hugissiat.com/guide';if(IS_APP)location.href=u;else window.open(u,'_blank','noopener')}
 function openCommunity(){if(IS_APP)location.href=COMMUNITY_URL;else window.open(COMMUNITY_URL,'_blank','noopener')}
 function rateApp(){location.href=IS_APP?'market://details?id=com.portpapa.hugissiat':STORE_URL}
 async function privacySheet(){let html='';try{const r=await fetch('privacy.html?'+Date.now());const t=await r.text();const m=t.match(/<main[^>]*>([\s\S]*?)<\/main>/);html=m?m[1]:''}catch(e){}
@@ -5111,18 +5133,50 @@ window.chdIncomingPhotos=n=>{
   clearOverlays();PHOTO_SHEET=false;PSEL=null;
   showIncoming(n);
 };
-/* ---------- 첫 실행 안내 ---------- */
+/* ---------- 첫 실행 안내: 예시 가게로 직접 눌러 보는 따라 하기 ---------- */
+function onbCard(title,text,main,mainFn,sub,subFn,st){const ov=el('div','onb');ov.setAttribute('role','dialog');ov.setAttribute('aria-label',title);
+  const mo=new Date().getMonth()+1,art=el('div','onb-art');art.innerHTML=flowerSvg(mo,st);F3.put(art,120,mo,st,0);
+  const bye=fn=>()=>{ov.classList.add('out');setTimeout(()=>ov.remove(),250);if(fn)fn()};
+  ov.append(art,el('h2','',title),el('p','',text),btnEl(main,'e-btn primary',bye(mainFn)),btnEl(sub,'onb-sub',bye(subFn)));document.body.append(ov)}
 function onboarding(){if(localStorage.getItem('chd-onboard'))return;
-  const pages=[['링크 하나면 시작','네이버 지도에서 가게를, 스마트스토어·쿠팡에서 제품을 공유하면 정보가 알아서 들어와요.',1],
-    ['현장에선 말로 메모','아래 메모 바를 누르고 말하면 바로 글자로 저장돼요. 메모 탭에서 모아 보고 고칠 수 있어요.',2],
-    ['다녀오면 질문에 톡톡','별점과 선택지로 답하면 내 경험이 정리돼요. 완성하면 드라이브에 저장하거나 보내면 끝.',3]];
-  let i=0;const ov=el('div','onb');const art=el('div','onb-art');const h=el('h2');const p=el('p');const dots=el('div','onb-dots');const nx=el('button','e-btn primary','다음');nx.type='button';const sk=el('button','onb-skip','건너뛰기');sk.type='button';
-  pages.forEach(()=>dots.append(el('i')));
-  const draw=()=>{const g=pages[i];art.innerHTML=sproutSvg(g[2]);h.textContent=g[0];p.textContent=g[1];[...dots.children].forEach((d,k)=>d.classList.toggle('on',k===i));nx.textContent=i===pages.length-1?'시작하기':'다음'};
-  const done=()=>{localStorage.setItem('chd-onboard','1');ov.classList.add('out');setTimeout(()=>ov.remove(),250)};
-  nx.onclick=()=>{if(i<pages.length-1){i++;draw()}else done()};sk.onclick=done;
-  let x0=null;ov.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});ov.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(dx<-50&&i<pages.length-1){i++;draw()}else if(dx>50&&i>0){i--;draw()}},{passive:true});
-  ov.append(sk,art,h,p,dots,nx);document.body.append(ov);draw();
+  const done=()=>localStorage.setItem('chd-onboard','1');
+  onbCard('1분만 따라 해 볼까요?','예시 가게로 기록을 하나 만들어 봐요.\n끝나면 예시는 지워져요.','따라 해 보기',()=>{done();tourOpen()},'바로 시작하기',()=>{done();setTimeout(dockCoach,900)},2)}
+let TOUR_EL=null,TOUR_T=0;
+function tourOpen(){if(TOUR||TOUR_EL)return;closeAct();
+  const w=TOUR_EL=el('div','tour'),f=document.createElement('iframe');f.title='따라 해 보기';f.src=location.pathname+'?tour=1';w.append(el('div','tour-w','예시를 준비하고 있어요'),f);document.body.append(w);
+  TOUR_T=setTimeout(()=>{if(TOUR_EL===w&&!w.classList.contains('on')){tourClose();toast('예시를 못 열었어요. 인터넷을 확인해 주세요')}},12000)}
+function tourClose(){clearTimeout(TOUR_T);if(TOUR_EL){TOUR_EL.remove();TOUR_EL=null}}
+/* 창 안의 연습 화면이 부른다. ready: 준비됨, end: 끝까지 함, 그 밖: 그만둠 */
+window.chdTour=k=>{if(!TOUR_EL)return;if(k==='ready'){clearTimeout(TOUR_T);TOUR_EL.classList.add('on');return}
+  tourClose();if(k!=='end'){toast('내 정원의 도움말·문의에서 다시 해 볼 수 있어요');setTimeout(dockCoach,2500);return}
+  onbCard('이제 진짜로 해 볼까요?','예시는 지워졌어요.\n네이버 지도에서 가게 링크를 복사해 오면 돼요.','첫 캠페인 추가',()=>addFromLink(),'먼저 둘러볼게요',()=>setTimeout(dockCoach,900),4)};
+/* 연습 화면 안에서 도는 진행: 누를 곳만 밝게 두고 나머지는 막는다. at은 누를 곳, ok는 다음으로 넘어갈 때 */
+function tourRun(){
+  fetchPlace=async()=>{await new Promise(r=>setTimeout(r,500));return {id:'90000001',name:'씨앗 식당',type:'restaurant',category:'한정식',roadAddress:'서울시 새싹로 12',photos:[]}};
+  const q=(x,t)=>[...document.querySelectorAll(x)].find(n=>n.offsetWidth&&(!t||n.textContent.trim().startsWith(t))),act=()=>document.body.classList.contains('act'),card=()=>(easyCards()[S.step]||{}).id;
+  const jump=id=>{const i=easyCards().findIndex(c=>c.id===id);if(i>=0)goStep(i)};
+  const fill=()=>{Object.assign(S.f,{oneLine:'조용히 밥 먹기 좋은 집',consMemo:'주차 자리가 좁아요',staffStory:'반찬이 비면 먼저 채워 주셨어요',price:'1인 3만원대'});['양','친절','분위기'].forEach((k,i)=>{if(!S.rate[k])S.rate[k]={p:[8,10,9][i],c:[],t:''}});save()};
+  const steps=[
+    {t:'체험단에 뽑혔다면',s:'+ 를 눌러 가게를 넣어요. 눌러 보세요.',at:()=>q('#dkAdd'),ok:()=>act()&&q('.ln-go')},
+    {t:'가게 링크를 넣어 뒀어요',s:'네이버 지도에서 공유하거나 복사한 링크예요. 가져오기를 눌러 보세요.',in:()=>{const i=q('.ln-w input');i.readOnly=true;i.value='https://naver.me/seed2026';i.oninput()},at:()=>q('.ln-w'),ok:()=>q('#actBody .e-btn','지금 쓰기')},
+    {t:'가기 전인가요, 다녀왔나요?',s:'가기 전이면 왼쪽으로 일정을 잡아요. 지금은 다녀온 걸로 하고 지금 쓰기를 눌러요.',at:()=>q('#actBody .e-btn','지금 쓰기'),ok:()=>inFlow()&&card()==='with'},
+    {t:'질문에는 눌러서 답해요',s:'누구랑 갔는지 하나 골라 보세요.',at:()=>q('#easy .presets'),ok:()=>card()!=='with',out:()=>jump('rate')},
+    {t:'별점도 눌러서',s:'맛에 별을 매겨 보세요. 옆으로 끌면 반 개씩 바뀌어요.',at:()=>q('#easy .rt-row .stars'),ok:()=>S.rate&&S.rate['맛']&&S.rate['맛'].p},
+    {t:'왜 그렇게 줬는지',s:'어울리는 말을 하나 골라 보세요.',at:()=>q('#easy .rt-row.open .chips'),ok:()=>S.rate['맛']&&S.rate['맛'].c.length,out:()=>{fill();setTimeout(()=>jump('done'),350)}},
+    {t:'기록이 완성됐어요',s:'남은 질문은 예시로 채워 뒀어요. 한눈에 보기를 눌러 보세요.',at:()=>q('.done-links button','한눈에 보기'),ok:()=>act()&&q('#actBody .md-view')},
+    {t:'누른 답이 글 재료가 됐어요',s:'이대로 내 드라이브에 저장하거나 복사해서 블로그 글을 쓰면 돼요.',at:()=>q('#actBody .md-view'),look:true}];
+  const box=el('div','tg'),bl=[0,1,2,3].map(()=>el('i')),ring=el('div','tg-r'),bub=el('div','tg-b');bub.setAttribute('role','dialog');bub.setAttribute('aria-live','polite');
+  bl.forEach(x=>{x.addEventListener('click',e=>{e.stopPropagation();ring.animate&&!noMotion()&&ring.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:260})})});box.append(...bl,ring,bub);document.body.append(box);
+  const end=k=>{clearInterval(tm);try{parent.chdTour(k)}catch(e){}};let n=-1,miss=0,tm=0,busy=false;
+  const show=()=>{const st=steps[n];bub.innerHTML='';const f=el('div','tg-f');f.append(el('small','',(n+1)+' / '+steps.length),st.look?btnEl('끝내기','go',()=>end('end')):btnEl('그만하기','',()=>end('quit')));bub.append(el('b','',st.t),el('span','',st.s),f)};
+  const place=()=>{const st=steps[n],t=!busy&&st.at(),W=innerWidth,H=innerHeight;const set=(x,l,t2,w,h)=>{x.style.left=l+'px';x.style.top=t2+'px';x.style.width=Math.max(0,w)+'px';x.style.height=Math.max(0,h)+'px'};
+    if(!t){ring.hidden=bub.hidden=true;set(bl[0],0,0,W,H);[1,2,3].forEach(i=>set(bl[i],0,0,0,0));return false}
+    const r=t.getBoundingClientRect(),p=6,x=Math.max(4,r.left-p),y=Math.max(4,r.top-p),x2=Math.min(W-4,r.right+p),y2=Math.min(H-4,r.bottom+p,st.look?H-bub.offsetHeight-28:H);
+    set(bl[0],0,0,W,y);set(bl[1],0,y2,W,H-y2);set(bl[2],0,y,x,y2-y);set(bl[3],x2,y,W-x2,y2-y);set(ring,x,y,x2-x,y2-y);ring.hidden=bub.hidden=false;
+    const bh=bub.offsetHeight,g=16;bub.style.top=(y2+g+bh<H-8?y2+g:y-g-bh>8?y-g-bh:H-bh-12)+'px';return true};
+  const next=()=>{const o=steps[n]&&steps[n].out;busy=true;place();setTimeout(()=>{if(o)o();setTimeout(()=>{n++;miss=0;show();try{steps[n].in&&steps[n].in()}catch(e){}const t=steps[n].at();if(t){const r=t.getBoundingClientRect();if(steps[n].look){document.querySelectorAll('.cft,.conf').forEach(x=>x.remove());t.style.scrollMarginTop='40px';t.scrollIntoView({block:'start'})}else if(r.top<70||r.bottom>innerHeight-150)t.scrollIntoView({block:'center'})}busy=false},o?450:200)},o?320:60)};
+  tm=setInterval(()=>{if(busy||n<0)return;if(steps[n].ok&&steps[n].ok()){next();return}miss=place()?0:miss+1;if(miss>80)end('quit')},50);
+  busy=true;n=-1;setTimeout(()=>{n=0;show();busy=false;place();try{parent.chdTour('ready')}catch(e){}},250);
 }
 async function boot(){
   const h=decodeURIComponent(location.hash.slice(1));
@@ -5151,14 +5205,14 @@ async function boot(){
   if(planId){setMode('easy');window.chdOpenPlan(planId);return}
   if(act){if(clip)clipDone(clip);setMode('easy');window.chdAction(act);return}   // 위젯·바로가기로 켰으면 그 일부터. 복사해 둔 링크는 + 로 연다
   if(incoming){if(incN){INC_N=incN;INC_UP=false}window.chdIncoming(incoming);return}   // 링크가 먼저, 받아 둔 사진은 그 창이 닫힌 뒤에 묻는다
-  setMode(S.mode||'easy');
+  setMode(S.mode||'easy');if(TOUR){setTab('home');tourRun();return}
   if(incN){setTimeout(()=>window.chdIncomingPhotos(incN),400);return}
   /* 복사해 둔 링크가 가게면 그 창부터. 가게가 아니거나 알아보는 데 3초가 넘으면 처음 안내와 오류 확인으로 넘어간다 */
   if(clip&&await Promise.race([autoLink(clip),new Promise(r=>setTimeout(r,3000))]))return;
   onboarding();checkCrash();
 }
 /* 오프라인에서도 열리게: 한 번 받은 화면을 폰에 저장 (서비스 워커) */
-if('serviceWorker' in navigator&&/portpapa\.github\.io/.test(location.host))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!TOUR&&'serviceWorker' in navigator&&/portpapa\.github\.io/.test(location.host))navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script>
 </body>
