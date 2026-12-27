@@ -1174,10 +1174,23 @@ function scheduleUse(P){if(!(IS_APP&&ChdNative.scheduleReminder))return;const ba
 function useDay(t){const v=V('visitDate');if(!v)return 0;const [y,m,d]=v.split('-').map(Number);const a=new Date(y,m-1,d),b=new Date(t);b.setHours(0,0,0,0);return Math.floor((b-a)/864e5)+1}
 /* 링크 자체가 잘못된 오류(가져오기 실패와 구분): 입력칸을 흔들어 알려 준다 */
 function linkErr(m){const e=new Error(m);e.input=true;return e}
+/* 네이버가 잠깐 답을 못 주면(신호 끊김, 붐빔) 조금 있다가 알아서 다시 물어본다. 이미 8초 넘게 걸렸으면 더 기다리게 하지 않는다 */
+let RETRY_MS=[700,1500];
+async function askNaver(url,good){
+  const t0=Date.now();
+  for(let i=0;;i++){
+    let o=null;try{o=await nativeGet(url)}catch(e){if(/네이버 (밖|링크만)/.test(e.message))throw e}
+    const busy=!!o&&(o.status===429||o.status>=500);
+    if(o&&!busy&&(!good||good(o)||i>0))return o;   // 답은 왔는데 가게 이름이 없으면(없어진 가게일 수 있다) 한 번만 더 물어본다
+    if(i>=RETRY_MS.length||Date.now()-t0>8000){if(o&&!busy)return o;throw new Error(busy?'네이버가 잠깐 바쁜가 봐요. 조금 뒤에 가져오기를 다시 눌러 주세요':'인터넷이 잠깐 끊긴 것 같아요. 가져오기를 다시 눌러 주세요')}
+    await new Promise(r=>setTimeout(r,RETRY_MS[i]));
+  }
+}
 async function fetchPlace(input){
   input=String(input||'').trim();if(!input)throw linkErr('링크를 붙여넣어 주세요');
   {const pm=input.match(PROD_RE);if(pm)return fetchProduct(pm[0])}
-  if(IS_APP&&/naver\.me\//.test(input)){try{const m0=input.match(/https?:\/\/naver\.me\/[^\s]+/);if(m0){const fu=(await nativeGet(m0[0])).url||'';if(PROD_RE.test(fu))return fetchProduct(fu)}}catch(e){}}
+  let so=null;   // 짧은 주소가 어디로 이어지는지는 한 번만 알아본다
+  {const m0=IS_APP&&input.match(/https?:\/\/naver\.me\/[^\s]+/);if(m0){try{so=await askNaver(m0[0])}catch(e){so=e}if(PROD_RE.test(so.url||''))return fetchProduct(so.url)}}
   if(!IS_APP){
     const r=await fetch(WORKER+encodeURIComponent(input));let d={};try{d=await r.json()}catch(x){}
     if(!r.ok||d.error||!d.name)throw new Error(d.error||'가게 정보를 못 가져왔어요');return d;
@@ -1187,13 +1200,13 @@ async function fetchPlace(input){
     const m=input.match(/https?:\/\/[^\s]+/);if(!m)throw linkErr('네이버 플레이스 링크를 찾지 못했어요');
     let host='';try{host=new URL(m[0]).hostname}catch(x){}
     if(!/(^|\.)naver\.(me|com)$/.test(host))throw linkErr('네이버 지도/플레이스 링크가 아니에요');
-    let fu=m[0];if(host==='naver.me'){fu=(await nativeGet(m[0])).url||'';
+    let fu=m[0];if(host==='naver.me'){if(so instanceof Error)throw so;fu=so.url||'';
       if(otherNaver(fu))throw Object.assign(linkErr('가게(플레이스) 링크가 아닌 것 같아요'),{other:true})}   // 블로그 글·브랜드커넥트 등으로 이어지는 짧은 주소
     if(/^https?:\/\/(m\.)?blog\.naver\.com\//.test(fu))throw linkErr('블로그 글 주소예요. 네이버 지도에서 가게를 열고 공유 링크를 복사해 주세요');
     id=placeNo(fu);if(!id)throw linkErr('가게(플레이스) 링크가 아닌 것 같아요');
   }
-  const r=await nativeGet(`https://m.place.naver.com/place/${id}/home`);
-  const d=placeFromHtml(id,r.url,r.body||'');if(!d||!d.name)throw new Error('가게 정보를 못 가져왔어요');return d;
+  let d=null;await askNaver(`https://m.place.naver.com/place/${id}/home`,o=>!!(d=placeFromHtml(id,o.url,o.body||''))&&!!d.name);
+  if(!d||!d.name)throw new Error('가게 정보를 못 가져왔어요');return d;
 }
 /* 방문자 키워드 "양이 많아요" -> "양이 많았나요?" */
 function vq(t){
@@ -4598,20 +4611,20 @@ async function fetchAndChoose(text,plus,url){
   openAct(b=>{b.dataset.fetch=tok;b.append(el('h3','','캠페인 추가'),skel())});
   /* 가져오는 사이에 다른 창(사진 넣기, 새로 들어온 링크)이 떴으면 이 결과는 띄우지 않는다 */
   const gone=()=>document.body.classList.contains('act')&&$('#actBody').dataset.fetch!==tok;
-  try{const d=await fetchPlace(url||text);if(gone())return;useLink(text);closeAct();afterFetch(d)}catch(e){if(gone())return;if(plus&&e&&e.other){useLink(text);pasteSheet('');return}toast(e.message||String(e));pasteSheet(text)}
+  try{const d=await fetchPlace(url||text);if(gone())return;useLink(text);closeAct();afterFetch(d)}catch(e){if(gone())return;if(plus&&e&&e.other){useLink(text);pasteSheet('');return}const why=e.message||String(e);toast(why);pasteSheet(linkIn(text)||text,why)}   // 공유한 글 전체 대신 링크만 넣고, 이유는 창에 남긴다
 }
 /* 링크 칸 안에 가져오기, 아래는 다른 길 줄. 빈 칸이면 가져오기가 흐리다(눌러도 이유를 알려 준다) */
-function linkBox(prefill,onGot,ways){
+function linkBox(prefill,onGot,ways,why){
   const inp=document.createElement('input');inp.type='text';inp.placeholder='가게나 제품 링크 붙여 넣기';inp.autocomplete='off';inp.value=prefill||'';
-  const w=el('div','ln-w'),go=btnEl('가져오기','ln-go'),msg=el('div','e-tip','');
+  const w=el('div','ln-w'),go=btnEl('가져오기','ln-go'),msg=el('div','e-tip',why||'');
   const run=async()=>{go.disabled=true;go.textContent='가져오는 중…';msg.textContent='';if(inp.value.trim())msg.append(skel());
     try{const d=await fetchPlace(inp.value);useLink(inp.value);onGot(d)}catch(e){msg.textContent=e.message||String(e);go.disabled=false;go.textContent='가져오기';if(e&&e.input)shake(inp)}};
   go.onclick=run;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();run()}};
   const up=()=>w.classList.toggle('emp',!inp.value.trim());inp.oninput=up;up();w.append(inp,go);
   const l=el('div','ln-l');ways.forEach(([t,s,fn])=>{const r=btnEl('','ln-r',fn);r.append(el('b','',t),el('span','',s),el('i','','›'));l.append(r)});
   setTimeout(()=>inp.focus(),250);return [w,msg,l]}
-function pasteSheet(prefill){openAct(b=>b.append(el('h3','','캠페인 추가'),...linkBox(prefill,d=>{closeAct();afterFetch(d)},
-  [['직접 입력하기','링크가 없을 때',()=>manualStart()],['키워드 추가','체험단이 아닌 글감',()=>kwAddSheet()]])))}
+function pasteSheet(prefill,why){openAct(b=>b.append(el('h3','','캠페인 추가'),...linkBox(prefill,d=>{closeAct();afterFetch(d)},
+  [['직접 입력하기','링크가 없을 때',()=>manualStart()],['키워드 추가','체험단이 아닌 글감',()=>kwAddSheet()]],why)))}
 async function readClip(){
   try{if(IS_APP&&ChdNative.readClipboard)return String(ChdNative.readClipboard()||'');if(navigator.clipboard&&navigator.clipboard.readText)return await navigator.clipboard.readText()}catch(e){}
   return '';
